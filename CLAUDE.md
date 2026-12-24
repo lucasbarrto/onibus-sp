@@ -25,10 +25,21 @@ Uso no celular, instalado na tela inicial. Visual moderno, bonito e fácil de en
   e crédito ao OpenStreetMap. Até 720 buscas de rota por dia. IDs têm o prefixo `br-sao-paulo_`.
 - **Olho Vivo** (SPTrans, ao vivo): precisa de `SPTRANS_TOKEN` em `.env.local` e na Vercel. Nunca no navegador
   nem no Git. Login por POST devolve um cookie de sessão. Sem token, o app usa o horário previsto.
-- **A confirmar quando houver token:** se o código do ponto do Transitous é o mesmo da Olho Vivo, se o sentido
-  GTFS 0/1 corresponde a 1/2 e se `hr` e `t` usam o mesmo fuso (o exemplo da documentação mostra 3 h de diferença).
+- **Conferido com dados reais:** o código do ponto é o mesmo nas duas fontes; o sentido GTFS 0/1 é 1/2 na Olho Vivo;
+  `hr` e `t` usam o mesmo fuso; `sl` 1 vai para `lt0` e `sl` 2 vai para `lt1`.
 
 ## Decisões
 - Sem banco e sem login. Vercel em `gru1`.
 - Antes do primeiro deploy: auditoria básica (`auditor-seguranca`) e OK do Lucas.
-- Cores e fontes: a definir com o Lucas antes de construir as telas.
+- Navegação por `#/tela`, para o botão Voltar do celular funcionar.
+- O service worker (`public/sw.js`) guarda o app, nunca as respostas de `/api`: tempo velho engana.
+
+## Visual (aprovado pelo Lucas)
+Conceito: o letreiro do ônibus no bolso. O número da linha e os minutos são o que mais aparece.
+- Asfalto `#17222b`, fundo `#f3f5f4`, papel `#fbfcfb`, texto secundário `#55636d`.
+- Âmbar `#ffb000` só para ao vivo, destino, aba ativa e ação principal.
+- Placas com a cor da linha na SPTrans, escurecida por `corDaPlaca` até dar contraste 4,5.
+- Uma fonte só: Archivo, estreita (`font-stretch: 78%`) nos números.
+
+## Testar na tela
+O navegador embutido do app do Claude não registra service worker e desenha o mapa devagar. Para isso, usar Edge ou Chrome.

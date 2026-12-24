@@ -9,7 +9,7 @@ export interface TPlace extends Coord {
 }
 export interface TLeg {
   mode: string; from: TPlace; to: TPlace; startTime: string; endTime: string; duration: number; distance?: number;
-  routeShortName?: string; headsign?: string; directionId?: string; intermediateStops?: TPlace[];
+  routeShortName?: string; routeColor?: string; headsign?: string; directionId?: string; intermediateStops?: TPlace[];
   legGeometry: { points: string; precision: number };
 }
 export interface TItinerary { startTime: string; endTime: string; duration: number; transfers: number; legs: TLeg[] }
@@ -21,6 +21,9 @@ export interface TGeocode extends Coord {
   type: string; name: string; street?: string; houseNumber?: string; country?: string;
   areas?: { name: string; adminLevel: number }[];
 }
+
+/** No GTFS o sentido é 0 ou 1; na Olho Vivo, 1 ou 2 (conferido com dados reais). */
+export const sentidoSptrans = (directionId?: string): 1 | 2 => (directionId === "1" ? 2 : 1);
 
 export const ehDaSptrans = (id?: string): id is string => !!id?.startsWith(PREFIXO);
 /** Código do ponto na SPTrans, ou null se o ponto for de outra rede. */
@@ -48,6 +51,7 @@ export function chegadasPrevistas(lista: TStopTime[], agora: Date): Chegada[] {
     .map((s) => ({
       linha: s.routeShortName,
       destino: s.headsign,
+      sentido: sentidoSptrans(s.directionId),
       minutos: Math.floor((Date.parse(s.place.departure!) - agora.getTime()) / 60000),
       aoVivo: false,
       ...(s.routeColor ? { cor: `#${s.routeColor}` } : {}),
@@ -70,7 +74,8 @@ export function paraRotas(itinerarios: TItinerary[]): Rota[] {
         };
         return l.mode === "WALK"
           ? { tipo: "a-pe", ...base, metros: Math.round(l.distance ?? 0) }
-          : { tipo: "onibus", ...base, linha: l.routeShortName, destino: l.headsign, paradas: (l.intermediateStops?.length ?? 0) + 1 };
+          : { tipo: "onibus", ...base, linha: l.routeShortName, destino: l.headsign, paradas: (l.intermediateStops?.length ?? 0) + 1,
+              sentido: sentidoSptrans(l.directionId), ...(l.routeColor ? { cor: `#${l.routeColor}` } : {}), ...(l.from.stopId ? { pontoId: l.from.stopId } : {}) };
       });
       return {
         inicio: i.startTime, fim: i.endTime, minutos: Math.round(i.duration / 60),
@@ -102,8 +107,7 @@ export function paraLugares(lista: TGeocode[], limite = 6): Lugar[] {
 export function paraItinerario(leg: TLeg, partidas: string[]): Itinerario {
   return {
     linha: leg.routeShortName ?? "", destino: leg.headsign ?? "",
-    // No GTFS o sentido é 0 ou 1; na Olho Vivo, 1 ou 2.
-    sentidoSptrans: leg.directionId === "1" ? 2 : 1,
+    sentidoSptrans: sentidoSptrans(leg.directionId),
     pontos: [leg.from, ...(leg.intermediateStops ?? []), leg.to].map(paraPonto),
     desenho: { pontos: leg.legGeometry.points, precisao: leg.legGeometry.precision },
     partidas,

@@ -28,5 +28,5 @@ export default defineConfig(({ mode }) => {
   // Sem token, não atribuir: process.env guardaria o texto "undefined".
   const token = loadEnv(mode, process.cwd(), "SPTRANS_").SPTRANS_TOKEN;
   if (token) process.env.SPTRANS_TOKEN = token;
-  return { plugins: [react(), apiLocal()] };
+  return { plugins: [react(), apiLocal()], worker: { format: "es" }, build: { chunkSizeWarningLimit: 1100 } };
 });

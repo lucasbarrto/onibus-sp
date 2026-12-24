@@ -79,9 +79,19 @@ describe("olho vivo", () => {
   });
   it("ao vivo substitui o horário previsto da mesma linha", () => {
     const vivo = chegadasAoVivo({ hr: "20:00", p: { l: [{ c: "8000-10", sl: 1, lt0: "LAPA", lt1: "RAMOS", vs: [{ p: 11433, t: "20:07", a: true, ta: "", py: 1, px: 2 }] }] } });
-    const prev = (linha: string, minutos: number) => ({ linha, minutos, destino: "", aoVivo: false, cor: "#111111" });
+    const prev = (linha: string, minutos: number) => ({ linha, minutos, sentido: 1 as const, destino: "", aoVivo: false, cor: "#111111" });
     const r = juntarChegadas(vivo, [prev("8000-10", 3), prev("5106-10", 5)]);
     expect(r.map((c) => [c.linha, c.minutos, c.aoVivo, c.cor])).toEqual([["5106-10", 5, false, "#111111"], ["8000-10", 7, true, "#111111"]]);
+  });
+  it("na volta, o destino é o terminal secundário", () => {
+    const l = (sl: number) => ({ c: "5106-10", sl, lt0: "LGO. SÃO FRANCISCO", lt1: "MAR PAULISTA", vs: [{ p: 1, t: "18:09", a: true, ta: "", py: 1, px: 2 }] });
+    expect(chegadasAoVivo({ hr: "18:02", p: { l: [l(1), l(2)] } }).map((c) => c.destino)).toEqual(["LGO. SÃO FRANCISCO", "MAR PAULISTA"]);
+  });
+  it("no ponto final, esconde o ônibus que está encerrando a viagem", () => {
+    const base = { linha: "5106-10", destino: "", minutos: 7 };
+    const saida = { ...base, sentido: 2 as const, aoVivo: false };
+    expect(juntarChegadas([{ ...base, sentido: 1, aoVivo: true }], [saida])).toEqual([saida]);
+    expect(juntarChegadas([{ ...base, sentido: 1, aoVivo: true }], [])).toHaveLength(1);
   });
   it("aguenta ponto sem previsão", () => expect(chegadasAoVivo({ hr: "20:00", p: null })).toEqual([]));
   it("acha o código pela linha e sentido", () => {

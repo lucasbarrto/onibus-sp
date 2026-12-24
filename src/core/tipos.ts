@@ -6,6 +6,8 @@ export interface Lugar extends Coord { nome: string; detalhe: string }
 export interface Chegada {
   linha: string;
   destino: string;
+  /** Sentido da SPTrans: 1 vai para o terminal principal, 2 para o secundário. */
+  sentido: 1 | 2;
   /** Minutos até chegar, a partir de agora. */
   minutos: number;
   aoVivo: boolean;
@@ -23,6 +25,10 @@ export interface Trecho {
   metros?: number;
   linha?: string;
   destino?: string;
+  cor?: string;
+  /** Ponto onde se embarca. */
+  pontoId?: string;
+  sentido?: 1 | 2;
   paradas?: number;
   /** Polyline codificada e a precisão usada nela. */
   desenho: { pontos: string; precisao: number };

@@ -10,10 +10,17 @@ export const GET = rota(300, async (q) => {
   const sentido = Number(lerTexto(q.get("sentido") ?? "0", /^\d$/, "sentido"));
   const inicio = (catalogo as LinhaCatalogo[]).find((l) => l.id === id)?.sentidos[sentido]?.inicio;
   if (!inicio) throw new ErroHttp(404, "Não achei essa linha.");
-  const { stopTimes } = await transitous<{ stopTimes: TStopTime[] }>("v5/stoptimes", {
-    stopId: `br-sao-paulo_${inicio}`, n: "150", exactRadius: "true", radius: "1",
-  });
-  const viagens = stopTimes.filter((s) => s.routeShortName === id && s.place.departure);
+  // Em terminal cheio, a linha pode não estar entre as primeiras partidas: olha até 3 páginas.
+  const viagens: TStopTime[] = [];
+  let pagina: string | undefined;
+  for (let i = 0; i < 3 && viagens.length < 3; i++) {
+    const r = await transitous<{ stopTimes: TStopTime[]; nextPageCursor?: string }>("v5/stoptimes", {
+      stopId: `br-sao-paulo_${inicio}`, n: "150", exactRadius: "true", radius: "1", ...(pagina ? { pageCursor: pagina } : {}),
+    });
+    viagens.push(...r.stopTimes.filter((s) => s.routeShortName === id && s.place.departure));
+    pagina = r.nextPageCursor;
+    if (!pagina) break;
+  }
   if (!viagens[0]) throw new ErroHttp(404, "Essa linha não tem partidas nas próximas horas.");
   const viagem = await transitous<{ legs: TLeg[] }>("v5/trip", { tripId: viagens[0].tripId });
   const leg = viagem.legs[0];

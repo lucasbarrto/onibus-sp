@@ -1,0 +1,39 @@
+import { IconArrowLeft, IconRefresh } from "@tabler/icons-react";
+import { lazy, Suspense, type ReactNode } from "react";
+import { corDaPlaca, duracao, numeroCurto, type GrupoChegadas } from "../core/apresentar";
+import { voltar } from "../dados";
+import type { PropsMapa } from "./Mapa";
+
+const MapaTardio = lazy(() => import("./Mapa"));
+/** O mapa é a parte pesada: carrega depois, sem segurar a tela. */
+export const Mapa = (p: PropsMapa) => <Suspense fallback={<div className="mapa" />}><MapaTardio {...p} /></Suspense>;
+
+export const Placa = ({ linha, cor, larga }: { linha: string; cor?: string; larga?: boolean }) => (
+  <span className={larga ? "placa placa-larga" : "placa"} style={{ background: corDaPlaca(cor) }}>{numeroCurto(linha)}</span>
+);
+export const Minutos = ({ min, fraco }: { min: number; fraco?: boolean }) => (
+  <span className={fraco ? "minutos fraco" : "minutos"}>{min < 1 ? <small className="chegando">Chegando</small> : min < 60 ? <>{min} <small>min</small></> : <>{Math.floor(min / 60)}h{String(min % 60).padStart(2, "0")}</>}</span>
+);
+export const AoVivo = ({ sim }: { sim: boolean }) => sim ? <><span className="luz" />Ao vivo</> : <>Horário previsto</>;
+
+export function LinhaChegada({ g, aoTocar }: { g: GrupoChegadas; aoTocar: () => void }) {
+  const depois = g.minutos.slice(1);
+  return (
+    <button className="item" onClick={aoTocar}>
+      <Placa linha={g.linha} cor={g.cor} />
+      <span className="meio"><strong>{g.destino}</strong><span className="sub"><AoVivo sim={g.aoVivo} />{depois.length > 0 && `, depois ${depois.every((m) => m < 60) ? `${depois.join(" e ")} min` : depois.map(duracao).join(" e ")}`}</span></span>
+      <Minutos min={g.minutos[0]!} fraco={!g.aoVivo} />
+    </button>
+  );
+}
+
+export const Aviso = ({ texto, repetir, children }: { texto: string; repetir?: () => void; children?: ReactNode }) => (
+  <div className="aviso" role="status"><p>{texto}</p>{repetir && <button className="botao claro" onClick={repetir}><IconRefresh size={18} aria-hidden />Tentar de novo</button>}{children}</div>
+);
+export const Esperando = ({ n = 3 }: { n?: number }) => (
+  <div role="status" aria-label="Carregando">{Array.from({ length: n }, (_, i) => <div className="item osso" key={i}><span className="placa" /><span className="meio"><i /><i /></span></div>)}</div>
+);
+export const Voltar = ({ para }: { para: string }) => <a className="redondo voltar" href={`#/${para}`} onClick={(e) => { if (voltar()) e.preventDefault(); }} aria-label="Voltar"><IconArrowLeft size={22} aria-hidden /></a>;
+export const Fontes = () => (
+  <p className="fontes">Dados: <a href="https://transitous.org/sources/" target="_blank" rel="noreferrer">Transitous</a>, SPTrans e © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>. Mapa: <a href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank" rel="noreferrer">OpenMapTiles</a>. <a href="https://github.com/lucasbarrto/onibus-sp" target="_blank" rel="noreferrer">Código e contato</a></p>
+);

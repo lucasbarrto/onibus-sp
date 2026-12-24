@@ -1,0 +1,138 @@
+import { IconArrowsSort, IconClock, IconCurrentLocation, IconHistory, IconMapPin, IconWalk } from "@tabler/icons-react";
+import { useEffect, useMemo, useState } from "react";
+import { corDaPlaca, decodificar, duracao, hora, nomeLegivel, numeroCurto, onibusQueDaTempo, textoDistancia, textoSaida } from "../core/apresentar";
+import { dentroDeSP } from "../core/geo";
+import type { Chegada, Coord, Lugar, Rota, Trecho } from "../core/tipos";
+import { coordTexto, irPara, useDados, useRecentes, type EstadoLocal } from "../dados";
+import { AoVivo, Aviso, Esperando, Fontes, Mapa, Placa, Voltar } from "../partes/comuns";
+
+type Ponta = Lugar | "eu" | null;
+export interface Viagem { de: Ponta; para: Ponta; quando: string }
+const nome = (p: Ponta) => (p === "eu" ? "Minha localização" : p?.nome ?? "");
+
+function CampoLugar({ rotulo, valor, icone, foco, aoEscolher, podeEu, pedirLocal }: {
+  rotulo: string; valor: Ponta; icone: React.ReactNode; foco?: boolean; aoEscolher: (p: Ponta) => void; podeEu: boolean; pedirLocal: () => void;
+}) {
+  const [texto, setTexto] = useState(nome(valor));
+  const [aberto, setAberto] = useState(false);
+  const [consulta, setConsulta] = useState("");
+  const recentes = useRecentes<Lugar>("lugares", (l) => l.nome + l.detalhe);
+  useEffect(() => setTexto(nome(valor)), [valor]);
+  useEffect(() => {
+    const t = setTimeout(() => setConsulta(aberto && texto !== nome(valor) && texto.trim().length >= 3 ? texto.trim() : ""), 350);
+    return () => clearTimeout(t);
+  }, [texto, aberto, valor]);
+  const r = useDados<{ lugares: Lugar[] }>(consulta ? `lugares?q=${encodeURIComponent(consulta)}` : null);
+  const opcoes = consulta ? r.dados?.lugares ?? [] : recentes.itens;
+  const escolher = (p: Ponta) => { if (p && p !== "eu") recentes.guardar(p); aoEscolher(p); setTexto(nome(p)); setAberto(false); (document.activeElement as HTMLElement | null)?.blur(); };
+  return (
+    <div className="campo" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) { setAberto(false); setTexto(nome(valor)); } }}>
+      <label>{icone}<input value={texto} placeholder={rotulo} aria-label={rotulo} autoFocus={foco} autoComplete="off" enterKeyHint="search" maxLength={120}
+        onFocus={(e) => { setAberto(true); e.target.select(); }} onChange={(e) => { setTexto(e.target.value); setAberto(true); }}
+        onKeyDown={(e) => { if (e.key === "Enter" && opcoes[0]) escolher(opcoes[0]); if (e.key === "Escape") setAberto(false); }} /></label>
+      {aberto && (podeEu || opcoes.length > 0 || consulta) && (
+        <div className="sugestoes" tabIndex={-1}>
+          {podeEu && valor !== "eu" && <button onClick={() => { pedirLocal(); escolher("eu"); }}><IconCurrentLocation size={20} aria-hidden /><span className="meio"><strong>Minha localização</strong></span></button>}
+          {opcoes.map((l) => <button key={`${l.lat}${l.lon}${l.nome}`} onClick={() => escolher(l)}>{consulta ? <IconMapPin size={20} aria-hidden /> : <IconHistory size={20} aria-hidden />}<span className="meio"><strong>{l.nome}</strong><span className="sub">{l.detalhe}</span></span></button>)}
+          {consulta && r.carregando && <p className="sub">Procurando…</p>}
+          {consulta && r.erro && <p className="sub">{r.erro}</p>}
+          {consulta && r.dados && !opcoes.length && <p className="sub">Não achei esse lugar. Tente o nome da rua com o número.</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Faixa({ rota }: { rota: Rota }) {
+  const uteis = rota.trechos.filter((t) => t.tipo === "onibus" || t.minutos > 0);
+  return <span className="faixa">{uteis.map((t, i) => t.tipo === "onibus"
+    ? <span key={i} className="trecho-onibus" style={{ background: corDaPlaca(t.cor), flexGrow: Math.max(1, t.minutos) }}>{numeroCurto(t.linha ?? "")}</span>
+    : <span key={i} className="trecho-pe"><IconWalk size={19} aria-label="A pé" />{t.minutos}</span>)}</span>;
+}
+
+/** Próximo ônibus de verdade no ponto de embarque, para não confiar só na tabela de horários. */
+function ProximoOnibus({ trecho, caminhada }: { trecho: Trecho; caminhada: number }) {
+  const r = useDados<{ chegadas: Chegada[] }>(trecho.pontoId?.startsWith("br-sao-paulo_") ? `chegadas?ponto=${trecho.pontoId}` : null, 20000);
+  const c = r.dados && onibusQueDaTempo(r.dados.chegadas, trecho.linha ?? "", trecho.sentido ?? 1, caminhada);
+  return c ? <p className="proximo"><AoVivo sim />: chega no ponto {c.minutos < 1 ? "agora" : `em ${c.minutos} min`}</p> : null;
+}
+
+function DetalheRota({ rota, fim, agora }: { rota: Rota; fim: Coord | null; agora: number }) {
+  const tracos = useMemo(() => rota.trechos.map((t) => ({ coords: decodificar(t.desenho.pontos, t.desenho.precisao), cor: t.tipo === "onibus" ? corDaPlaca(t.cor) : "#17222b", aPe: t.tipo === "a-pe" })), [rota]);
+  const tudo = useMemo(() => tracos.flatMap((t) => t.coords), [tracos]);
+  const inicio = tudo[0];
+  const eu = useMemo(() => (inicio ? { lon: inicio[0], lat: inicio[1] } : null), [inicio]);
+  const primeiro = rota.trechos.find((t) => t.tipo === "onibus");
+  return (
+    <main className="tela com-mapa">
+      <div className="area-mapa"><Mapa enquadrar={tudo} tracos={tracos} eu={eu} destino={fim} folga={{ top: 60, bottom: 50 }} /><Voltar para="ir" /></div>
+      <section className="folha">
+        <div className="titulo-rota"><h1>{duracao(rota.minutos)}</h1><span className="sub">{hora(rota.inicio)} até {hora(rota.fim)}</span></div>
+        <p className="sub">{textoSaida(rota.inicio, agora)}</p>
+        <ol className="passos">
+          {rota.trechos.filter((t) => t.tipo === "onibus" || t.minutos > 0).map((t, i) => (
+            <li key={i}>
+              <span className="hora">{hora(t.inicio)}</span>
+              {t.tipo === "a-pe"
+                ? <div><strong>Ande {t.minutos} min</strong><p className="sub">{t.metros ? `${textoDistancia(t.metros)} ` : ""}até {t.para === "Destino" ? "o destino" : t.para}</p></div>
+                : <div><a className="linha-passo" href={`#/linha/${t.linha}/s${t.sentido}`}><Placa linha={t.linha ?? ""} cor={t.cor} /><strong>{nomeLegivel(t.destino ?? "")}</strong></a>
+                    {t === primeiro && Date.parse(t.inicio) - agora < 3600000 && <ProximoOnibus trecho={t} caminhada={rota.trechos[0] === t ? 0 : rota.trechos[0]!.minutos} />}
+                    <p className="sub">Suba em {t.de}</p><p className="sub">Desça em {t.para}, {t.paradas === 1 ? "no próximo ponto" : `depois de ${t.paradas} pontos`} ({t.minutos} min)</p></div>}
+            </li>))}
+          <li><span className="hora">{hora(rota.fim)}</span><div><strong>Você chegou</strong></div></li>
+        </ol>
+        <Fontes />
+      </section>
+    </main>
+  );
+}
+
+export function IrPara({ local, pedir, viagem, setViagem, aberta }: { local: EstadoLocal; pedir: () => void; viagem: Viagem; setViagem: (v: Viagem) => void; aberta: number | null }) {
+  const { de, para, quando } = viagem;
+  const coord = (p: Ponta): Coord | null => (p === "eu" ? local.coord : p);
+  const a = coord(de), b = coord(para);
+  const usaEu = de === "eu" || para === "eu";
+  const foraDeSP = usaEu && !!local.coord && !dentroDeSP(local.coord);
+  const iso = quando ? new Date(`${quando}:00-03:00`).toISOString() : "";
+  const r = useDados<{ rotas: Rota[]; aPe: Rota | null }>(a && b && !foraDeSP ? `rotas?de=${coordTexto(a)}&para=${coordTexto(b)}${iso ? `&quando=${encodeURIComponent(iso)}` : ""}` : null);
+  const [agora, setAgora] = useState(Date.now);
+  useEffect(() => { const t = setInterval(() => setAgora(Date.now()), 15000); return () => clearInterval(t); }, []);
+
+  const rota = aberta === null ? null : r.dados?.rotas[aberta];
+  useEffect(() => { if (aberta !== null && !rota && !r.carregando) irPara("ir", true); }, [aberta, rota, r.carregando]);
+  if (rota) return <DetalheRota rota={rota} fim={b} agora={agora} />;
+
+  const mudar = (v: Partial<Viagem>) => setViagem({ ...viagem, ...v });
+  return (
+    <main className="tela rola">
+      <header className="topo">
+        <h1>Ir para</h1>
+        <div className="campos">
+          <CampoLugar rotulo="Saindo de onde?" valor={de} icone={<IconCurrentLocation size={20} aria-hidden />} aoEscolher={(p) => mudar({ de: p })} podeEu pedirLocal={pedir} />
+          <CampoLugar rotulo="Para onde você vai?" valor={para} icone={<IconMapPin size={20} className="ambar" aria-hidden />} foco={!para} aoEscolher={(p) => mudar({ para: p })} podeEu={false} pedirLocal={pedir} />
+          <button className="inverter" onClick={() => mudar({ de: para, para: de })} aria-label="Inverter origem e destino"><IconArrowsSort size={20} aria-hidden /></button>
+        </div>
+        <div className="quando"><IconClock size={18} aria-hidden />
+          <button aria-pressed={!quando} onClick={() => mudar({ quando: "" })}>Sair agora</button>
+          <label className={quando ? "marcado" : ""}><span>{quando ? "" : "Escolher horário"}</span><input type="datetime-local" aria-label="Horário de saída" value={quando} onChange={(e) => mudar({ quando: e.target.value })} /></label>
+        </div>
+      </header>
+      <section className="corpo">
+        {usaEu && !local.coord && (local.fase === "buscando" ? <Aviso texto="Achando sua localização…" /> : (
+          <Aviso texto={local.erro ?? "Preciso da sua localização para sair daqui. Se preferir, digite o endereço de saída."}><button className="botao ambar" onClick={pedir}><IconCurrentLocation size={18} aria-hidden />Usar minha localização</button></Aviso>))}
+        {foraDeSP && <Aviso texto="Você está fora da Grande São Paulo. Digite o endereço de saída." />}
+        {r.carregando && <Esperando n={4} />}
+        {r.erro && <Aviso texto={r.erro} repetir={r.repetir} />}
+        {r.dados && !r.dados.rotas.length && <Aviso texto="Não achei rota só de ônibus para esse horário. Tente sair em outro horário." />}
+        {r.dados?.rotas.map((x, i) => (
+          <button className="cartao" key={`${x.inicio}${i}`} onClick={() => irPara(`ir/${i}`)}>
+            <span className="cabeca"><span className="tempo">{x.minutos < 60 ? <>{x.minutos} <small>min</small></> : duracao(x.minutos)}</span><span className="sub">chega às {hora(x.fim)}</span></span>
+            <Faixa rota={x} />
+            <span className="pe"><strong>{textoSaida(x.inicio, agora)}</strong><span className="sub">{x.trocas === 0 ? "Sem troca" : x.trocas === 1 ? "1 troca" : `${x.trocas} trocas`}, {textoDistancia(x.metrosAPe)} a pé</span></span>
+          </button>))}
+        {r.dados?.aPe && r.dados.aPe.minutos <= 45 && <p className="a-pe"><IconWalk size={20} aria-hidden />A pé inteiro: {r.dados.aPe.minutos} min, {textoDistancia(r.dados.aPe.metrosAPe)}</p>}
+        <Fontes />
+      </section>
+    </main>
+  );
+}

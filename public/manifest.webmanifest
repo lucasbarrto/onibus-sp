@@ -1,0 +1,10 @@
+{
+  "name": "Ônibus SP", "short_name": "Ônibus SP", "lang": "pt-BR", "id": "/", "start_url": "/", "scope": "/",
+  "description": "Ônibus de São Paulo ao vivo, rotas e linhas.",
+  "display": "standalone", "orientation": "portrait", "background_color": "#17222b", "theme_color": "#17222b",
+  "icons": [
+    { "src": "/icone-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icone-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -14,19 +14,25 @@ export function minutosEntre(de: string, ate: string): number {
 export function chegadasAoVivo(r: OVPrevisao): Chegada[] {
   return (r.p?.l ?? [])
     .flatMap((l) => l.vs.filter((v) => v.t).map((v): Chegada => ({
-      linha: l.c, destino: l.lt0, minutos: minutosEntre(r.hr, v.t!), aoVivo: true,
+      linha: l.c, destino: l.sl === 1 ? l.lt0 : l.lt1, sentido: l.sl === 1 ? 1 : 2, minutos: minutosEntre(r.hr, v.t!), aoVivo: true,
       veiculo: { prefixo: String(v.p), acessivel: v.a, lat: v.py, lon: v.px },
     })))
     .sort((a, b) => a.minutos - b.minutos);
 }
 
-/** Linha com ônibus ao vivo usa só o ao vivo; as outras ficam com o horário previsto. */
+/**
+ * Junta as duas fontes. Para cada linha e sentido, o ao vivo substitui o horário previsto.
+ * Se a linha sai deste ponto só no outro sentido, o ônibus ao vivo está encerrando a viagem aqui: não entra.
+ */
 export function juntarChegadas(aoVivo: Chegada[], previstas: Chegada[]): Chegada[] {
-  const comVivo = new Set(aoVivo.map((c) => c.linha));
-  const cores = new Map(previstas.map((c) => [c.linha, c.cor]));
+  const chave = (c: Chegada) => `${c.linha}|${c.sentido}`;
+  const daqui = new Map(previstas.map((c) => [chave(c), c]));
+  const linhas = new Set(previstas.map((c) => c.linha));
+  const uteis = aoVivo.filter((c) => daqui.has(chave(c)) || !linhas.has(c.linha));
+  const comVivo = new Set(uteis.map(chave));
   return [
-    ...aoVivo.map((c) => ({ ...c, ...(cores.get(c.linha) ? { cor: cores.get(c.linha) } : {}) })),
-    ...previstas.filter((c) => !comVivo.has(c.linha)),
+    ...uteis.map((c) => { const p = daqui.get(chave(c)); return p ? { ...c, destino: p.destino, ...(p.cor ? { cor: p.cor } : {}) } : c; }),
+    ...previstas.filter((c) => !comVivo.has(chave(c))),
   ].sort((a, b) => a.minutos - b.minutos);
 }
 
