@@ -3,7 +3,8 @@ import linhas from "../src/dados/linhas.json";
 import { caixa, dentroDeSP, distancia } from "../src/core/geo";
 import { buscarLinhas } from "../src/core/linhas";
 import { acharCodigoLinha, chegadasAoVivo, juntarChegadas, minutosEntre } from "../src/core/olhovivo";
-import { chegadasPrevistas, codigoSptrans, paraItinerario, paraLugares, paraRotas, pontosPerto, type TLeg, type TStopTime } from "../src/core/transitous";
+import { agruparChegadas } from "../src/core/apresentar";
+import { arrumarNome, chegadasPrevistas, codigoSptrans, paraItinerario, paraLugares, paraRotas, pontosPerto, type TLeg, type TStopTime } from "../src/core/transitous";
 // @ts-expect-error script .mjs sem tipos
 import { extremos } from "../tools/extremos.mjs";
 
@@ -82,6 +83,16 @@ describe("olho vivo", () => {
     const prev = (linha: string, minutos: number) => ({ linha, minutos, sentido: 1 as const, destino: "", aoVivo: false, cor: "#111111" });
     const r = juntarChegadas(vivo, [prev("8000-10", 3), prev("5106-10", 5)]);
     expect(r.map((c) => [c.linha, c.minutos, c.aoVivo, c.cor])).toEqual([["5106-10", 5, false, "#111111"], ["8000-10", 7, true, "#111111"]]);
+  });
+  it("depois do ônibus ao vivo, mostra os próximos horários da tabela", () => {
+    const p = (minutos: number) => ({ linha: "637G-10", destino: "Pinheiros", sentido: 1 as const, minutos, aoVivo: false });
+    const v = { ...p(5), aoVivo: true };
+    // O das 8 é o mesmo ônibus que já está vindo; o das 38 é outro.
+    expect(juntarChegadas([v], [p(8), p(38), p(68)]).map((c) => [c.minutos, c.aoVivo])).toEqual([[5, true], [38, false], [68, false]]);
+    expect(agruparChegadas(juntarChegadas([v], [p(8), p(38)]))[0]).toMatchObject({ minutos: [5, 38], certos: 1, aoVivo: true });
+  });
+  it("conserta nome com acento trocado", () => {
+    expect(["Term. áGua Espraiada", "éDen", "Pça. da Sé", "Jd. São José", "METRÔ ÁGUA"].map(arrumarNome)).toEqual(["Term. Água Espraiada", "Éden", "Pça. da Sé", "Jd. São José", "METRÔ ÁGUA"]);
   });
   it("na volta, o destino é o terminal secundário", () => {
     const l = (sl: number) => ({ c: "5106-10", sl, lt0: "LGO. SÃO FRANCISCO", lt1: "MAR PAULISTA", vs: [{ p: 1, t: "18:09", a: true, ta: "", py: 1, px: 2 }] });

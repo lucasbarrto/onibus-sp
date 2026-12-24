@@ -26,14 +26,14 @@ export function corDaPlaca(cor?: string): string {
   return c;
 }
 
-export interface GrupoChegadas { linha: string; destino: string; sentido: 1 | 2; cor?: string; aoVivo: boolean; minutos: number[] }
+export interface GrupoChegadas { linha: string; destino: string; sentido: 1 | 2; cor?: string; aoVivo: boolean; minutos: number[]; /** Quantos dos primeiros `minutos` são confirmados. */ certos: number }
 /** Uma entrada por linha e sentido, com os próximos horários. */
 export function agruparChegadas(chegadas: Chegada[], porLinha = 3): GrupoChegadas[] {
   const grupos = new Map<string, GrupoChegadas>();
   for (const c of chegadas) {
     const k = `${c.linha}|${c.sentido}`;
-    const g = grupos.get(k) ?? { linha: c.linha, destino: nomeLegivel(c.destino), sentido: c.sentido, cor: c.cor, aoVivo: c.aoVivo, minutos: [] };
-    if (g.minutos.length < porLinha) g.minutos.push(c.minutos);
+    const g = grupos.get(k) ?? { linha: c.linha, destino: nomeLegivel(c.destino), sentido: c.sentido, cor: c.cor, aoVivo: c.aoVivo, minutos: [], certos: 0 };
+    if (g.minutos.length < porLinha) { g.minutos.push(c.minutos); if (c.aoVivo) g.certos++; }
     grupos.set(k, g);
   }
   return [...grupos.values()];

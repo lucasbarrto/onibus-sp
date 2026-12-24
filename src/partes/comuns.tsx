@@ -18,11 +18,12 @@ export const Minutos = ({ min, aoVivo }: { min: number; aoVivo: boolean }) => (
 export const AoVivo = ({ sim }: { sim: boolean }) => sim ? <span className="certo"><span className="luz" />Ao vivo</span> : <span className="estimado">Horário previsto (estimado)</span>;
 
 export function LinhaChegada({ g, aoTocar }: { g: GrupoChegadas; aoTocar: () => void }) {
-  const depois = g.minutos.slice(1);
+  const lista = (l: number[]) => (l.every((m) => m < 60) ? `${l.join(" e ")} min` : l.map(duracao).join(" e "));
+  const vivos = g.minutos.slice(1, Math.max(1, g.certos)), estimados = g.minutos.slice(Math.max(1, g.certos));
   return (
     <button className="item" onClick={aoTocar}>
       <Placa linha={g.linha} cor={g.cor} />
-      <span className="meio"><strong>{g.destino}</strong><span className="sub"><AoVivo sim={g.aoVivo} />{depois.length > 0 && `, depois ${depois.every((m) => m < 60) ? `${depois.join(" e ")} min` : depois.map(duracao).join(" e ")}`}</span></span>
+      <span className="meio"><strong>{g.destino}</strong><span className="sub"><AoVivo sim={g.aoVivo} />{vivos.length > 0 && `, depois ${lista(vivos)}`}{estimados.length > 0 && <>{vivos.length ? " e " : ", depois "}{g.aoVivo ? <span className="depois-estimado">{lista(estimados)} (estimado)</span> : lista(estimados)}</>}</span></span>
       <Minutos min={g.minutos[0]!} aoVivo={g.aoVivo} />
     </button>
   );

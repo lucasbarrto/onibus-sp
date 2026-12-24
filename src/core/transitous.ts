@@ -32,9 +32,12 @@ export function codigoSptrans(id: string): number | null {
   return /^\d+$/.test(n) ? Number(n) : null;
 }
 
+/** A fonte escreve "áGua" e "éDen": conserta a primeira letra acentuada. */
+export const arrumarNome = (s: string) => s.replace(/(^|[^\p{L}])([à-ÿ])(\p{Lu})(?=\p{Ll}|$)/gu, (_, a: string, b: string, c: string) => a + b.toUpperCase() + c.toLowerCase());
+
 export function paraPonto(p: TPlace): Ponto {
   const referencia = p.description?.split("Ref.:")[1]?.trim();
-  return { id: p.stopId ?? "", nome: p.name.replace(/, 0$/, ""), lat: p.lat, lon: p.lon, ...(referencia ? { referencia } : {}) };
+  return { id: p.stopId ?? "", nome: arrumarNome(p.name.replace(/, 0$/, "")), lat: p.lat, lon: p.lon, ...(referencia ? { referencia } : {}) };
 }
 
 export function pontosPerto(lista: TPlace[], centro: Coord, limite = 30): PontoPerto[] {
@@ -50,7 +53,7 @@ export function chegadasPrevistas(lista: TStopTime[], agora: Date): Chegada[] {
     .filter((s) => s.mode === "BUS" && !s.cancelled && !s.tripCancelled && s.place.departure)
     .map((s) => ({
       linha: s.routeShortName,
-      destino: s.headsign,
+      destino: arrumarNome(s.headsign),
       sentido: sentidoSptrans(s.directionId),
       minutos: Math.floor((Date.parse(s.place.departure!) - agora.getTime()) / 60000),
       aoVivo: false,
@@ -74,7 +77,7 @@ export function paraRotas(itinerarios: TItinerary[]): Rota[] {
         };
         return l.mode === "WALK"
           ? { tipo: "a-pe", ...base, metros: Math.round(l.distance ?? 0) }
-          : { tipo: "onibus", ...base, linha: l.routeShortName, destino: l.headsign, paradas: (l.intermediateStops?.length ?? 0) + 1,
+          : { tipo: "onibus", ...base, linha: l.routeShortName, destino: l.headsign && arrumarNome(l.headsign), paradas: (l.intermediateStops?.length ?? 0) + 1,
               pontos: [l.from, ...(l.intermediateStops ?? []), l.to].map(paraPonto),
               sentido: sentidoSptrans(l.directionId), ...(l.routeColor ? { cor: `#${l.routeColor}` } : {}), ...(l.from.stopId ? { pontoId: l.from.stopId } : {}) };
       });
@@ -107,7 +110,7 @@ export function paraLugares(lista: TGeocode[], limite = 6): Lugar[] {
 
 export function paraItinerario(leg: TLeg, partidas: string[]): Itinerario {
   return {
-    linha: leg.routeShortName ?? "", destino: leg.headsign ?? "",
+    linha: leg.routeShortName ?? "", destino: arrumarNome(leg.headsign ?? ""),
     sentidoSptrans: sentidoSptrans(leg.directionId),
     pontos: [leg.from, ...(leg.intermediateStops ?? []), leg.to].map(paraPonto),
     desenho: { pontos: leg.legGeometry.points, precisao: leg.legGeometry.precision },

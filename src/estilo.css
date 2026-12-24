@@ -120,6 +120,7 @@ h2 { font-size: 1rem; font-weight: 700; margin: 24px 0 4px; }
 .descer { display: inline-flex; align-items: center; gap: 4px; color: var(--asfalto); font-weight: 680; }
 .troca { display: grid; gap: 6px; padding-bottom: 18px; } .troca h2 { margin-top: 6px; } .troca .botao { margin-top: 8px; } .fim-viagem { margin: 4px 0 18px; } .nota-viagem { margin: 6px 0 14px; } .vazio { padding: 28px 18px; }
 .escolha button { width: 100%; min-height: 44px; margin: -6px 0; } .escolha button > * { display: block; } .pergunta { scroll-margin-top: 16px; }
+.depois-estimado { color: var(--vermelho); }
 .meus { display: grid; gap: 8px; margin-bottom: 18px; } .meu { display: flex; align-items: center; gap: 8px; background: var(--papel); border-radius: 16px; padding: 10px 10px 10px 16px; } .meu strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; } .meu .botao { padding: 0 14px; }
 .salvar { display: grid; gap: 12px; background: var(--papel); border-radius: 18px; padding: 16px; } .salvar svg { vertical-align: -4px; } .salvar input { height: 50px; border: 1px solid #8b979e; border-radius: 12px; padding: 0 14px; background: #fff; width: 100%; }
 .fichas { display: flex; flex-wrap: wrap; gap: 8px; } .fichas button { min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--fio); background: var(--papel); font-weight: 560; } .fichas [aria-pressed="true"] { background: var(--asfalto); border-color: var(--asfalto); color: #fff; }
