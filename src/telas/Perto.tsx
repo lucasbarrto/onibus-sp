@@ -1,11 +1,15 @@
 import { IconCurrentLocation, IconSearch } from "@tabler/icons-react";
 import { useEffect, useMemo, useState } from "react";
 import { agruparChegadas, corDaPlaca, minutosAPe, numeroCurto, textoDistancia } from "../core/apresentar";
+import { aindaMostra, atualizarPassagens, memoriaVazia, type Memoria, type Passagem } from "../core/passagens";
 import { dentroDeSP, distancia } from "../core/geo";
 import type { Chegada, Coord, PontoPerto } from "../core/tipos";
 import { coordTexto, irPara, useDados, type EstadoLocal } from "../dados";
-import { Aviso, Esperando, Fontes, LinhaChegada, Mapa } from "../partes/comuns";
+import { Aviso, Esperando, Fontes, LinhaChegada, LinhaPassou, Mapa } from "../partes/comuns";
 import { Instalar } from "../partes/Instalar";
+
+// Guarda por ponto, para não esquecer quando a pessoa olha outro ponto e volta.
+const memorias = new Map<string, Memoria>();
 
 export function Perto({ local, pedir }: { local: EstadoLocal; pedir: () => void }) {
   const [area, setArea] = useState<Coord | null>(null); // lugar escolhido arrastando o mapa
@@ -17,8 +21,17 @@ export function Perto({ local, pedir }: { local: EstadoLocal; pedir: () => void 
   const pontos = useDados<{ pontos: PontoPerto[] }>(base ? `pontos?perto=${coordTexto(base)}` : null);
   const lista = pontos.dados?.pontos ?? [];
   const ponto = lista.find((p) => p.id === escolhido) ?? lista[0];
-  const chegadas = useDados<{ chegadas: Chegada[]; aoVivoDisponivel: boolean }>(ponto ? `chegadas?ponto=${ponto.id}` : null, 20000);
+  const chegadas = useDados<{ chegadas: Chegada[]; aoVivoDisponivel: boolean }>(ponto ? `chegadas?ponto=${ponto.id}` : null, 10000);
   const grupos = useMemo(() => agruparChegadas(chegadas.dados?.chegadas ?? []), [chegadas.dados]);
+  const [passaram, setPassaram] = useState<{ ponto?: string; lista: Passagem[]; em: number }>({ lista: [], em: 0 });
+  useEffect(() => {
+    if (!ponto || !chegadas.dados) return;
+    const nova = atualizarPassagens(memorias.get(ponto.id) ?? memoriaVazia(), chegadas.dados.chegadas, chegadas.dados.aoVivoDisponivel, Date.now());
+    memorias.set(ponto.id, nova);
+    setPassaram({ ponto: ponto.id, lista: nova.passaram, em: Date.now() });
+  }, [chegadas.dados, ponto?.id]);
+  const agora = Date.now();
+  const recentes = passaram.ponto === ponto?.id ? passaram.lista.filter((p) => aindaMostra(p, agora)) : [];
   useEffect(() => { setArea(null); setOlhando(null); setEscolhido(null); }, [local.coord]);
 
   const noMapa = useMemo(() => lista.map((p) => ({ id: p.id, lat: p.lat, lon: p.lon, ativo: p.id === ponto?.id })), [pontos.dados, ponto?.id]);
@@ -52,8 +65,9 @@ export function Perto({ local, pedir }: { local: EstadoLocal; pedir: () => void 
           {chegadas.carregando && <Esperando />}
           {chegadas.erro && !chegadas.dados && <Aviso texto={chegadas.erro} repetir={chegadas.repetir} />}
           {chegadas.erro && chegadas.dados && <p className="sub alerta">Sem atualização agora. Os tempos podem estar velhos.</p>}
-          {chegadas.dados && !grupos.length && <Aviso texto="Nenhum ônibus previsto para este ponto nas próximas horas." />}
-          <div className="lista">{grupos.map((g) => <LinhaChegada key={`${g.linha}${g.sentido}`} g={g} aoTocar={() => irPara(`linha/${g.linha}/s${g.sentido}`)} />)}</div>
+          {chegadas.dados && !grupos.length && !recentes.length && <Aviso texto="Nenhum ônibus previsto para este ponto nas próximas horas." />}
+          <div className="lista">{recentes.map((p) => <LinhaPassou key={`passou${p.id}`} p={p} agora={agora} />)}{grupos.map((g) => <LinhaChegada key={`${g.linha}${g.sentido}`} g={g} aoTocar={() => irPara(`linha/${g.linha}/s${g.sentido}`)} />)}</div>
+          {passaram.ponto === ponto.id && !chegadas.erro && <p className="atualizado">Atualizado às {new Date(passaram.em).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo" })}, a cada 10 segundos</p>}
           <Instalar />
           {lista.length > 1 && <>
             <h2>Outros pontos perto</h2>

@@ -1,6 +1,7 @@
 import { IconArrowLeft, IconRefresh } from "@tabler/icons-react";
 import { lazy, Suspense, type ReactNode } from "react";
-import { corDaPlaca, duracao, numeroCurto, situacao, type GrupoChegadas } from "../core/apresentar";
+import { corDaPlaca, duracao, nomeLegivel, numeroCurto, situacao, type GrupoChegadas } from "../core/apresentar";
+import { passouHa, type Passagem } from "../core/passagens";
 import { voltar } from "../dados";
 import type { PropsMapa } from "./Mapa";
 
@@ -12,7 +13,7 @@ export const Placa = ({ linha, cor, larga }: { linha: string; cor?: string; larg
   <span className={larga ? "placa placa-larga" : "placa"} style={{ background: corDaPlaca(cor) }}>{numeroCurto(linha)}</span>
 );
 export const Minutos = ({ min, aoVivo }: { min: number; aoVivo: boolean }) => (
-  <span className={`minutos ${situacao(aoVivo, min)}`}>{min < 1 ? (aoVivo ? <small className="chegando">Chegando</small> : <>&lt; 1 <small>min</small></>) : min < 60 ? <>{min} <small>min</small></> : <>{Math.floor(min / 60)}h{String(min % 60).padStart(2, "0")}</>}</span>
+  <span className={`minutos ${situacao(aoVivo, min)}`}>{aoVivo && min <= 1 ? "Já" : min < 1 ? <>&lt; 1 <small>min</small></> : min < 60 ? <>{min} <small>min</small></> : <>{Math.floor(min / 60)}h{String(min % 60).padStart(2, "0")}</>}</span>
 );
 export const AoVivo = ({ sim }: { sim: boolean }) => sim ? <span className="certo"><span className="luz" />Ao vivo</span> : <span className="estimado">Horário previsto (estimado)</span>;
 
@@ -26,6 +27,18 @@ export function LinhaChegada({ g, aoTocar }: { g: GrupoChegadas; aoTocar: () => 
     </button>
   );
 }
+
+/** Ônibus que acabou de sair do ponto. */
+export const LinhaPassou = ({ p, agora }: { p: Passagem; agora: number }) => {
+  const ha = passouHa(p, agora);
+  return (
+    <div className="item passou">
+      <Placa linha={p.linha} cor={p.cor} />
+      <span className="meio"><strong>{nomeLegivel(p.destino)}</strong></span>
+      <span className="passou-ha">{ha < 1 ? "Passou agora" : `Passou há ${ha} min`}</span>
+    </div>
+  );
+};
 
 export const Aviso = ({ texto, repetir, children }: { texto: string; repetir?: () => void; children?: ReactNode }) => (
   <div className="aviso" role="status"><p>{texto}</p>{repetir && <button className="botao claro" onClick={repetir}><IconRefresh size={18} aria-hidden />Tentar de novo</button>}{children}</div>

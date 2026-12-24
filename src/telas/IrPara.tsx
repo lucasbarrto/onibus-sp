@@ -52,9 +52,9 @@ function Faixa({ rota }: { rota: Rota }) {
 
 /** Próximo ônibus de verdade no ponto de embarque, para não confiar só na tabela de horários. */
 function ProximoOnibus({ trecho, caminhada }: { trecho: Trecho; caminhada: number }) {
-  const r = useDados<{ chegadas: Chegada[] }>(trecho.pontoId?.startsWith("br-sao-paulo_") ? `chegadas?ponto=${trecho.pontoId}` : null, 20000);
+  const r = useDados<{ chegadas: Chegada[] }>(trecho.pontoId?.startsWith("br-sao-paulo_") ? `chegadas?ponto=${trecho.pontoId}` : null, 10000);
   const c = r.dados && onibusQueDaTempo(r.dados.chegadas, trecho.linha ?? "", trecho.sentido ?? 1, caminhada);
-  return <p className="proximo">{c ? <span className="certo"><AoVivo sim />: chega no ponto {c.minutos < 1 ? "agora" : `em ${c.minutos} min`}</span> : <AoVivo sim={false} />}</p>;
+  return <p className="proximo">{c ? <span className="certo"><AoVivo sim />: chega no ponto {c.minutos <= 1 ? "já" : `em ${c.minutos} min`}</span> : <AoVivo sim={false} />}</p>;
 }
 
 function DetalheRota({ rota, fim, agora }: { rota: Rota; fim: Coord | null; agora: number }) {

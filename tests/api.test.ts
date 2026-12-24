@@ -49,6 +49,18 @@ describe("olho vivo", () => {
     expect(erro.status).toBe(502);
     expect(await erro.text()).not.toContain("segredo");
   });
+  it("atualiza o ao vivo a cada consulta, mas reaproveita a tabela de horários", async () => {
+    vi.stubEnv("SPTRANS_TOKEN", "t");
+    let tabelas = 0, previsoes = 0;
+    vi.stubGlobal("fetch", vi.fn(async (u: string) => {
+      if (u.includes("/Login/")) return new Response("true", { headers: { "set-cookie": "a=b" } });
+      if (u.includes("olhovivo")) { previsoes++; return json({ hr: "10:00", p: null }); }
+      tabelas++; return json(partida);
+    }));
+    const { GET } = await import("../api/chegadas");
+    for (let i = 0; i < 3; i++) expect((await GET(pedido("chegadas?ponto=br-sao-paulo_1"))).status).toBe(200);
+    expect([tabelas, previsoes]).toEqual([1, 3]);
+  });
   it("se a Olho Vivo cair, ainda responde com o horário previsto", async () => {
     vi.stubEnv("SPTRANS_TOKEN", "t");
     vi.stubGlobal("fetch", vi.fn(async (u: string) => u.includes("olhovivo") ? new Response("", { status: 500 }) : json(partida)));
