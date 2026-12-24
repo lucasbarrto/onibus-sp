@@ -39,6 +39,9 @@ export function agruparChegadas(chegadas: Chegada[], porLinha = 3): GrupoChegada
   return [...grupos.values()];
 }
 
+/** Verde para ônibus confirmado ao vivo, com destaque a menos de 5 min; vermelho para horário só estimado. */
+export const situacao = (aoVivo: boolean, minutos: number): "estimado" | "certo" | "certo-perto" => (!aoVivo ? "estimado" : minutos < 5 ? "certo-perto" : "certo");
+
 /** Primeiro ônibus ao vivo que dá para pegar, já contando a caminhada até o ponto. */
 export function onibusQueDaTempo(chegadas: Chegada[], linha: string, sentido: number, caminhada: number): Chegada | undefined {
   return chegadas.filter((c) => c.aoVivo && c.linha === linha && c.sentido === sentido && c.minutos >= caminhada).sort((a, b) => a.minutos - b.minutos)[0];

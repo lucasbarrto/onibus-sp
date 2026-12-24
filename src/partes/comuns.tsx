@@ -1,6 +1,6 @@
 import { IconArrowLeft, IconRefresh } from "@tabler/icons-react";
 import { lazy, Suspense, type ReactNode } from "react";
-import { corDaPlaca, duracao, numeroCurto, type GrupoChegadas } from "../core/apresentar";
+import { corDaPlaca, duracao, numeroCurto, situacao, type GrupoChegadas } from "../core/apresentar";
 import { voltar } from "../dados";
 import type { PropsMapa } from "./Mapa";
 
@@ -11,10 +11,10 @@ export const Mapa = (p: PropsMapa) => <Suspense fallback={<div className="mapa" 
 export const Placa = ({ linha, cor, larga }: { linha: string; cor?: string; larga?: boolean }) => (
   <span className={larga ? "placa placa-larga" : "placa"} style={{ background: corDaPlaca(cor) }}>{numeroCurto(linha)}</span>
 );
-export const Minutos = ({ min, fraco }: { min: number; fraco?: boolean }) => (
-  <span className={fraco ? "minutos fraco" : "minutos"}>{min < 1 ? <small className="chegando">Chegando</small> : min < 60 ? <>{min} <small>min</small></> : <>{Math.floor(min / 60)}h{String(min % 60).padStart(2, "0")}</>}</span>
+export const Minutos = ({ min, aoVivo }: { min: number; aoVivo: boolean }) => (
+  <span className={`minutos ${situacao(aoVivo, min)}`}>{min < 1 ? <small className="chegando">Chegando</small> : min < 60 ? <>{min} <small>min</small></> : <>{Math.floor(min / 60)}h{String(min % 60).padStart(2, "0")}</>}</span>
 );
-export const AoVivo = ({ sim }: { sim: boolean }) => sim ? <><span className="luz" />Ao vivo</> : <>Horário previsto</>;
+export const AoVivo = ({ sim }: { sim: boolean }) => sim ? <span className="certo"><span className="luz" />Ao vivo</span> : <span className="estimado">Horário previsto (estimado)</span>;
 
 export function LinhaChegada({ g, aoTocar }: { g: GrupoChegadas; aoTocar: () => void }) {
   const depois = g.minutos.slice(1);
@@ -22,7 +22,7 @@ export function LinhaChegada({ g, aoTocar }: { g: GrupoChegadas; aoTocar: () => 
     <button className="item" onClick={aoTocar}>
       <Placa linha={g.linha} cor={g.cor} />
       <span className="meio"><strong>{g.destino}</strong><span className="sub"><AoVivo sim={g.aoVivo} />{depois.length > 0 && `, depois ${depois.every((m) => m < 60) ? `${depois.join(" e ")} min` : depois.map(duracao).join(" e ")}`}</span></span>
-      <Minutos min={g.minutos[0]!} fraco={!g.aoVivo} />
+      <Minutos min={g.minutos[0]!} aoVivo={g.aoVivo} />
     </button>
   );
 }

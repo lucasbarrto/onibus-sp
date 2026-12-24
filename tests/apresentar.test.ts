@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import linhas from "../src/dados/linhas.json";
-import { agruparChegadas, contrasteComBranco, corDaPlaca, decodificar, duracao, nomeLegivel, numeroCurto, onibusQueDaTempo, textoDistancia, textoSaida } from "../src/core/apresentar";
+import { agruparChegadas, contrasteComBranco, corDaPlaca, decodificar, duracao, nomeLegivel, numeroCurto, onibusQueDaTempo, situacao, textoDistancia, textoSaida } from "../src/core/apresentar";
 
 describe("apresentação", () => {
   it("decodifica polyline (exemplo oficial do Google)", () => {
@@ -22,6 +22,9 @@ describe("apresentação", () => {
     const lista = [c(5), c(6, { aoVivo: false }), c(7, { sentido: 2 }), c(12), c(20)];
     expect(onibusQueDaTempo(lista, "6200-10", 1, 6)?.minutos).toBe(12);
     expect(onibusQueDaTempo(lista, "6200-10", 1, 30)).toBeUndefined();
+  });
+  it("confirmado é verde, com destaque abaixo de 5 min; estimado nunca é verde", () => {
+    expect([situacao(true, 0), situacao(true, 4), situacao(true, 5), situacao(false, 2)]).toEqual(["certo-perto", "certo-perto", "certo", "estimado"]);
   });
   it("escreve textos legíveis", () => {
     expect(nomeLegivel("LGO. SÃO FRANCISCO")).toBe("Lgo. São Francisco");

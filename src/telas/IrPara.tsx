@@ -54,7 +54,7 @@ function Faixa({ rota }: { rota: Rota }) {
 function ProximoOnibus({ trecho, caminhada }: { trecho: Trecho; caminhada: number }) {
   const r = useDados<{ chegadas: Chegada[] }>(trecho.pontoId?.startsWith("br-sao-paulo_") ? `chegadas?ponto=${trecho.pontoId}` : null, 20000);
   const c = r.dados && onibusQueDaTempo(r.dados.chegadas, trecho.linha ?? "", trecho.sentido ?? 1, caminhada);
-  return c ? <p className="proximo"><AoVivo sim />: chega no ponto {c.minutos < 1 ? "agora" : `em ${c.minutos} min`}</p> : null;
+  return <p className="proximo">{c ? <span className="certo"><AoVivo sim />: chega no ponto {c.minutos < 1 ? "agora" : `em ${c.minutos} min`}</span> : <AoVivo sim={false} />}</p>;
 }
 
 function DetalheRota({ rota, fim, agora }: { rota: Rota; fim: Coord | null; agora: number }) {
@@ -76,7 +76,7 @@ function DetalheRota({ rota, fim, agora }: { rota: Rota; fim: Coord | null; agor
               {t.tipo === "a-pe"
                 ? <div><strong>Ande {t.minutos} min</strong><p className="sub">{t.metros ? `${textoDistancia(t.metros)} ` : ""}até {t.para === "Destino" ? "o destino" : t.para}</p></div>
                 : <div><a className="linha-passo" href={`#/linha/${t.linha}/s${t.sentido}`}><Placa linha={t.linha ?? ""} cor={t.cor} /><strong>{nomeLegivel(t.destino ?? "")}</strong></a>
-                    {t === primeiro && Date.parse(t.inicio) - agora < 3600000 && <ProximoOnibus trecho={t} caminhada={rota.trechos[0] === t ? 0 : rota.trechos[0]!.minutos} />}
+                    {t === primeiro && Date.parse(t.inicio) - agora < 3600000 ? <ProximoOnibus trecho={t} caminhada={rota.trechos[0] === t ? 0 : rota.trechos[0]!.minutos} /> : <p className="proximo"><AoVivo sim={false} /></p>}
                     <p className="sub">Suba em {t.de}</p><p className="sub">Desça em {t.para}, {t.paradas === 1 ? "no próximo ponto" : `depois de ${t.paradas} pontos`} ({t.minutos} min)</p></div>}
             </li>))}
           <li><span className="hora">{hora(rota.fim)}</span><div><strong>Você chegou</strong></div></li>
@@ -124,6 +124,7 @@ export function IrPara({ local, pedir, viagem, setViagem, aberta }: { local: Est
         {r.carregando && <Esperando n={4} />}
         {r.erro && <Aviso texto={r.erro} repetir={r.repetir} />}
         {r.dados && !r.dados.rotas.length && <Aviso texto="Não achei rota só de ônibus para esse horário. Tente sair em outro horário." />}
+        {!!r.dados?.rotas.length && <p className="nota-rotas"><AoVivo sim={false} />. Toque na rota para ver se o ônibus já está vindo.</p>}
         {r.dados?.rotas.map((x, i) => (
           <button className="cartao" key={`${x.inicio}${i}`} onClick={() => irPara(`ir/${i}`)}>
             <span className="cabeca"><span className="tempo">{x.minutos < 60 ? <>{x.minutos} <small>min</small></> : duracao(x.minutos)}</span><span className="sub">chega às {hora(x.fim)}</span></span>

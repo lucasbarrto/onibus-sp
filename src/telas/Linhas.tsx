@@ -4,7 +4,7 @@ import { corDaPlaca, decodificar, hora, numeroCurto } from "../core/apresentar";
 import { buscarLinhas } from "../core/linhas";
 import type { Itinerario, LinhaCatalogo, Veiculo } from "../core/tipos";
 import { irPara, useDados, useRecentes } from "../dados";
-import { Aviso, Esperando, Fontes, Mapa, Placa, Voltar } from "../partes/comuns";
+import { AoVivo, Aviso, Esperando, Fontes, Mapa, Placa, Voltar } from "../partes/comuns";
 
 let catalogo: Promise<LinhaCatalogo[]> | null = null;
 /** A lista de linhas só baixa quando alguém abre esta parte do app. */
@@ -85,6 +85,7 @@ export function DetalheLinha({ id, pedido }: { id: string; pedido?: string }) {
         {it && <>
           <p className="resumo-vivo">{vivo.dados ? n ? <><span className="luz" />{n === 1 ? "1 ônibus na rua agora" : `${n} ônibus na rua agora`}{acessiveis > 0 && <span className="sub"><IconWheelchair size={17} aria-hidden />{acessiveis === n ? (n === 1 ? "acessível" : "todos acessíveis") : `${acessiveis} acessíveis`}</span>}</> : "Nenhum ônibus na rua neste sentido agora." : vivo.erro ?? "Procurando os ônibus…"}</p>
           <h2>Próximas saídas do ponto inicial</h2>
+          <p className="sub"><AoVivo sim={false} /></p>
           <div className="partidas">{it.partidas.slice(0, 12).map((p) => <span key={p}>{hora(p)}</span>)}</div>
           <h2>{it.pontos.length} pontos</h2>
           <ol className="trajeto" style={{ "--cor": cor } as React.CSSProperties}>{it.pontos.map((p, i) => <li key={`${p.id}${i}`}><strong>{p.nome}</strong>{p.referencia && <span className="sub">{p.referencia}</span>}</li>)}</ol>

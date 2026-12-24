@@ -1,6 +1,6 @@
 :root {
   --asfalto: #17222b; --asfalto-2: #263540; --fio-escuro: #3b4a55; --texto-2: #55636d;
-  --fundo: #f3f5f4; --papel: #fbfcfb; --fio: #dfe4e2; --ambar: #ffb000;
+  --fundo: #f3f5f4; --papel: #fbfcfb; --fio: #dfe4e2; --ambar: #ffb000; --verde: #0b7338; --vermelho: #c0261c;
   --abas: calc(64px + env(safe-area-inset-bottom));
   font-family: "Archivo Variable", system-ui, sans-serif; font-size: 16px; line-height: 1.35; color: var(--asfalto); background: var(--fundo);
   -webkit-text-size-adjust: 100%;
@@ -40,7 +40,7 @@ h2 { font-size: 1rem; font-weight: 700; margin: 24px 0 4px; }
 .marca-eu { width: 20px; height: 20px; border-radius: 50%; background: var(--asfalto); border: 3px solid #fff; box-shadow: 0 0 0 9px rgb(23 34 43 / .13); }
 .marca-destino { width: 22px; height: 22px; border-radius: 50%; background: var(--ambar); border: 4px solid var(--asfalto); }
 .marca-onibus { color: #fff; font: 720 13px "Archivo Variable", sans-serif; font-stretch: 82%; padding: 4px 7px 4px 18px; border-radius: 7px; border: 2px solid #fff; z-index: 1; }
-.marca-onibus::before { content: ""; position: absolute; left: 6px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; background: var(--ambar); }
+.marca-onibus::before { content: ""; position: absolute; left: 6px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; background: #7dffb0; }
 
 .placa { font-stretch: 78%; font-weight: 750; font-size: 1.15rem; line-height: 1; color: #fff; border-radius: 8px; min-width: 68px; padding: 8px; text-align: center; flex: none; }
 .placa-larga { font-size: 1.6rem; padding: 12px 10px; }
@@ -49,8 +49,10 @@ h2 { font-size: 1rem; font-weight: 700; margin: 24px 0 4px; }
 .item:active, .cartao:active { opacity: .7; }
 .minutos, .tempo { font-stretch: 78%; font-weight: 750; font-size: 1.95rem; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .minutos small, .tempo small { font-size: .85rem; font-weight: 620; } .minutos .chegando { font-size: 1.15rem; font-weight: 750; }
-.fraco { color: var(--texto-2); }
-.luz { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--ambar); box-shadow: 0 0 0 1px #8a5f00; margin-right: 6px; }
+.certo { color: var(--verde); } .estimado { color: var(--vermelho); }
+.minutos.certo-perto { background: var(--verde); color: #fff; border-radius: 10px; padding: 8px 10px; }
+.nota-rotas { font-size: .875rem; color: var(--texto-2); padding: 0 4px 12px; }
+.luz { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--verde); margin-right: 6px; }
 .bolinha { width: 14px; height: 14px; border-radius: 50%; border: 3px solid var(--asfalto); flex: none; }
 .alerta { margin-top: 6px; color: #7a4a00; }
 

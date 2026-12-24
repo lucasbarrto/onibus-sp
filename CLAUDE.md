@@ -37,7 +37,9 @@ Uso no celular, instalado na tela inicial. Visual moderno, bonito e fácil de en
 ## Visual (aprovado pelo Lucas)
 Conceito: o letreiro do ônibus no bolso. O número da linha e os minutos são o que mais aparece.
 - Asfalto `#17222b`, fundo `#f3f5f4`, papel `#fbfcfb`, texto secundário `#55636d`.
-- Âmbar `#ffb000` só para ao vivo, destino, aba ativa e ação principal.
+- Verde `#0b7338`: ônibus confirmado ao vivo; a menos de 5 min, os minutos ficam em fundo verde cheio.
+- Vermelho `#c0261c`: tempo sem confirmação, sempre com o texto "Horário previsto (estimado)".
+- Âmbar `#ffb000` só para destino, aba ativa e ação principal.
 - Placas com a cor da linha na SPTrans, escurecida por `corDaPlaca` até dar contraste 4,5.
 - Uma fonte só: Archivo, estreita (`font-stretch: 78%`) nos números.
 
