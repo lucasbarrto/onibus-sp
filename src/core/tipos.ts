@@ -1,0 +1,43 @@
+export interface Coord { lat: number; lon: number }
+export interface Ponto extends Coord { id: string; nome: string; referencia?: string }
+export interface PontoPerto extends Ponto { distancia: number }
+export interface Lugar extends Coord { nome: string; detalhe: string }
+
+export interface Chegada {
+  linha: string;
+  destino: string;
+  /** Minutos até chegar, a partir de agora. */
+  minutos: number;
+  aoVivo: boolean;
+  cor?: string;
+  veiculo?: { prefixo: string; acessivel: boolean } & Coord;
+}
+
+export interface Trecho {
+  tipo: "a-pe" | "onibus";
+  de: string;
+  para: string;
+  inicio: string;
+  fim: string;
+  minutos: number;
+  metros?: number;
+  linha?: string;
+  destino?: string;
+  paradas?: number;
+  /** Polyline codificada e a precisão usada nela. */
+  desenho: { pontos: string; precisao: number };
+}
+export interface Rota { inicio: string; fim: string; minutos: number; trocas: number; metrosAPe: number; trechos: Trecho[] }
+
+export interface Sentido { inicio: string; destino: string }
+export interface LinhaCatalogo { id: string; nome: string; cor: string; sentidos: Sentido[] }
+export interface Itinerario {
+  linha: string;
+  destino: string;
+  /** Sentido usado pela SPTrans: 1 ou 2. */
+  sentidoSptrans: 1 | 2;
+  pontos: Ponto[];
+  desenho: { pontos: string; precisao: number };
+  partidas: string[];
+}
+export interface Veiculo extends Coord { prefixo: string; acessivel: boolean; visto: string }
