@@ -6,12 +6,14 @@ import { dentroDeSP, distancia } from "../core/geo";
 import type { Chegada, Coord, PontoPerto } from "../core/tipos";
 import { coordTexto, irPara, useDados, type EstadoLocal } from "../dados";
 import { Aviso, Esperando, Fontes, LinhaChegada, LinhaPassou, Mapa } from "../partes/comuns";
+import type { Sentido, Trajeto } from "../core/trajetos";
+import { MeusTrajetos } from "./Trajeto";
 import { Instalar } from "../partes/Instalar";
 
 // Guarda por ponto, para não esquecer quando a pessoa olha outro ponto e volta.
 const memorias = new Map<string, Memoria>();
 
-export function Perto({ local, pedir }: { local: EstadoLocal; pedir: () => void }) {
+export function Perto({ local, pedir, trajetos, escolher: escolherRota }: { local: EstadoLocal; pedir: () => void; trajetos: Trajeto[]; escolher: (t: Trajeto, s: Sentido) => void }) {
   const [area, setArea] = useState<Coord | null>(null); // lugar escolhido arrastando o mapa
   const [olhando, setOlhando] = useState<Coord | null>(null);
   const [escolhido, setEscolhido] = useState<string | null>(null);
@@ -63,6 +65,7 @@ export function Perto({ local, pedir }: { local: EstadoLocal; pedir: () => void 
         {local.fase !== "parado" && <button className="redondo localizar" onClick={pedir} aria-label="Ir para minha localização"><IconCurrentLocation size={22} aria-hidden /></button>}
       </div>
       <section className="folha">
+        <MeusTrajetos lista={trajetos} escolher={escolherRota} />
         {!base && local.fase === "buscando" && <><h1>Achando você</h1><Esperando /></>}
         {!base && local.fase !== "buscando" && (
           <div className="inicio">

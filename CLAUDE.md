@@ -8,6 +8,11 @@ Uso no celular, instalado na tela inicial. Visual moderno, bonito e fácil de en
 2. **Ir para**: origem e destino, com opções de ônibus e trechos a pé.
 3. **Linhas**: itinerário, pontos, horários e ônibus ao vivo no mapa.
 
+4. **Viagem** (`#/viagem`): depois de "Entrei no ônibus", segue o GPS e avisa a 2 pontos, a 1 ponto e na descida.
+   Lógica em `src/core/viagem.ts` (sem DOM), GPS, som e tela acesa em `src/viagem.ts`. A posição não sai do aparelho.
+   Trajetos salvos (Indo e Voltando) ficam no `localStorage` do aparelho: `src/core/trajetos.ts`.
+   Limite da web: com a tela bloqueada ou em outro app, o GPS e os avisos param.
+
 ## Comandos
 - `npm run dev`: app e `/api` juntos (o `vite.config.ts` atende `/api` com os arquivos da Vercel).
 - `npm run checar`: tipos, testes e build. Rodar antes de cada commit.

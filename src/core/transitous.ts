@@ -34,7 +34,7 @@ export function codigoSptrans(id: string): number | null {
 
 export function paraPonto(p: TPlace): Ponto {
   const referencia = p.description?.split("Ref.:")[1]?.trim();
-  return { id: p.stopId ?? "", nome: p.name, lat: p.lat, lon: p.lon, ...(referencia ? { referencia } : {}) };
+  return { id: p.stopId ?? "", nome: p.name.replace(/, 0$/, ""), lat: p.lat, lon: p.lon, ...(referencia ? { referencia } : {}) };
 }
 
 export function pontosPerto(lista: TPlace[], centro: Coord, limite = 30): PontoPerto[] {
@@ -75,6 +75,7 @@ export function paraRotas(itinerarios: TItinerary[]): Rota[] {
         return l.mode === "WALK"
           ? { tipo: "a-pe", ...base, metros: Math.round(l.distance ?? 0) }
           : { tipo: "onibus", ...base, linha: l.routeShortName, destino: l.headsign, paradas: (l.intermediateStops?.length ?? 0) + 1,
+              pontos: [l.from, ...(l.intermediateStops ?? []), l.to].map(paraPonto),
               sentido: sentidoSptrans(l.directionId), ...(l.routeColor ? { cor: `#${l.routeColor}` } : {}), ...(l.from.stopId ? { pontoId: l.from.stopId } : {}) };
       });
       return {

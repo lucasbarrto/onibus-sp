@@ -26,6 +26,8 @@ export interface Trecho {
   linha?: string;
   destino?: string;
   cor?: string;
+  /** Pontos do embarque até a descida. */
+  pontos?: Ponto[];
   /** Ponto onde se embarca. */
   pontoId?: string;
   sentido?: 1 | 2;

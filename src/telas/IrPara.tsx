@@ -1,11 +1,16 @@
-import { IconArrowsSort, IconClock, IconCurrentLocation, IconHistory, IconMapPin, IconWalk } from "@tabler/icons-react";
+import { IconArrowsSort, IconBus, IconClock, IconCurrentLocation, IconHistory, IconMapPin, IconWalk } from "@tabler/icons-react";
 import { useEffect, useMemo, useState } from "react";
 import { corDaPlaca, decodificar, duracao, hora, nomeLegivel, numeroCurto, onibusQueDaTempo, textoDistancia, textoSaida } from "../core/apresentar";
 import { dentroDeSP } from "../core/geo";
 import type { Chegada, Coord, Lugar, Rota, Trecho } from "../core/tipos";
+import type { Sentido, Trajeto } from "../core/trajetos";
+import type { ControleTrajetos } from "../trajetos";
+import { SalvarTrajeto } from "./Trajeto";
+import type { Etapa } from "../core/viagem";
 import { coordTexto, irPara, useDados, useRecentes, type EstadoLocal } from "../dados";
 import { AoVivo, Aviso, Esperando, Fontes, Mapa, Placa, Voltar } from "../partes/comuns";
 
+type Escolher = (t: Pick<Trajeto, "nome">, s: Sentido) => void;
 type Ponta = Lugar | "eu" | null;
 export interface Viagem { de: Ponta; para: Ponta; quando: string }
 const nome = (p: Ponta) => (p === "eu" ? "Minha localização" : p?.nome ?? "");
@@ -57,11 +62,12 @@ function ProximoOnibus({ trecho, caminhada }: { trecho: Trecho; caminhada: numbe
   return <p className="proximo">{c ? <span className="certo"><AoVivo sim />: chega no ponto {c.minutos <= 1 ? "já" : `em ${c.minutos} min`}</span> : <AoVivo sim={false} />}</p>;
 }
 
-function DetalheRota({ rota, fim, agora }: { rota: Rota; fim: Coord | null; agora: number }) {
+function DetalheRota({ rota, fim, agora, iniciar, de, para, trajetos, escolher }: { rota: Rota; fim: Coord | null; agora: number; de: Lugar | null; para: Lugar | null; trajetos: ControleTrajetos; escolher: Escolher; iniciar: (e: Etapa[]) => void }) {
   const tracos = useMemo(() => rota.trechos.map((t) => ({ coords: decodificar(t.desenho.pontos, t.desenho.precisao), cor: t.tipo === "onibus" ? corDaPlaca(t.cor) : "#17222b", aPe: t.tipo === "a-pe" })), [rota]);
   const tudo = useMemo(() => tracos.flatMap((t) => t.coords), [tracos]);
   const inicio = tudo[0];
   const eu = useMemo(() => (inicio ? { lon: inicio[0], lat: inicio[1] } : null), [inicio]);
+  const etapas = rota.trechos.flatMap((t): Etapa[] => (t.tipo === "onibus" && t.pontos ? [{ linha: t.linha ?? "", destino: t.destino ?? "", cor: t.cor, pontos: t.pontos, desenho: t.desenho }] : []));
   const primeiro = rota.trechos.find((t) => t.tipo === "onibus");
   return (
     <main className="tela com-mapa">
@@ -69,6 +75,8 @@ function DetalheRota({ rota, fim, agora }: { rota: Rota; fim: Coord | null; agor
       <section className="folha">
         <div className="titulo-rota"><h1>{duracao(rota.minutos)}</h1><span className="sub">{hora(rota.inicio)} até {hora(rota.fim)}</span></div>
         <p className="sub">{textoSaida(rota.inicio, agora)}</p>
+        {etapas.length > 0 && <button className="botao ambar cheio entrei" onClick={() => { iniciar(etapas); irPara("viagem"); }}><IconBus size={21} aria-hidden />Entrei no ônibus</button>}
+        <p className="sub">Toque quando embarcar no {numeroCurto(primeiro?.linha ?? "")}. Eu aviso a hora de descer.</p>
         <ol className="passos">
           {rota.trechos.filter((t) => t.tipo === "onibus" || t.minutos > 0).map((t, i) => (
             <li key={i}>
@@ -81,15 +89,17 @@ function DetalheRota({ rota, fim, agora }: { rota: Rota; fim: Coord | null; agor
             </li>))}
           <li><span className="hora">{hora(rota.fim)}</span><div><strong>Você chegou</strong></div></li>
         </ol>
+        {de && para && etapas.length > 0 && <SalvarTrajeto caminho={{ de, para, etapas }} c={trajetos} escolherOutro={escolher} />}
         <Fontes />
       </section>
     </main>
   );
 }
 
-export function IrPara({ local, pedir, viagem, setViagem, aberta }: { local: EstadoLocal; pedir: () => void; viagem: Viagem; setViagem: (v: Viagem) => void; aberta: number | null }) {
+export function IrPara({ local, pedir, viagem, setViagem, aberta, iniciar, trajetos, escolher }: { trajetos: ControleTrajetos; escolher: Escolher; iniciar: (e: Etapa[]) => void; local: EstadoLocal; pedir: () => void; viagem: Viagem; setViagem: (v: Viagem) => void; aberta: number | null }) {
   const { de, para, quando } = viagem;
   const coord = (p: Ponta): Coord | null => (p === "eu" ? local.coord : p);
+  const lugar = (p: Ponta): Lugar | null => (p === "eu" ? local.coord && { nome: "Local de saída", detalhe: "", lat: local.coord.lat, lon: local.coord.lon } : p);
   const a = coord(de), b = coord(para);
   const usaEu = de === "eu" || para === "eu";
   const foraDeSP = usaEu && !!local.coord && !dentroDeSP(local.coord);
@@ -100,7 +110,7 @@ export function IrPara({ local, pedir, viagem, setViagem, aberta }: { local: Est
 
   const rota = aberta === null ? null : r.dados?.rotas[aberta];
   useEffect(() => { if (aberta !== null && !rota && !r.carregando) irPara("ir", true); }, [aberta, rota, r.carregando]);
-  if (rota) return <DetalheRota rota={rota} fim={b} agora={agora} />;
+  if (rota) return <DetalheRota rota={rota} fim={b} agora={agora} iniciar={iniciar} de={lugar(de)} para={lugar(para)} trajetos={trajetos} escolher={escolher} />;
 
   const mudar = (v: Partial<Viagem>) => setViagem({ ...viagem, ...v });
   return (
@@ -121,6 +131,7 @@ export function IrPara({ local, pedir, viagem, setViagem, aberta }: { local: Est
         {usaEu && !local.coord && (local.fase === "buscando" ? <Aviso texto="Achando sua localização…" /> : (
           <Aviso texto={local.erro ?? "Preciso da sua localização para sair daqui. Se preferir, digite o endereço de saída."}><button className="botao ambar" onClick={pedir}><IconCurrentLocation size={18} aria-hidden />Usar minha localização</button></Aviso>))}
         {foraDeSP && <Aviso texto="Você está fora da Grande São Paulo. Digite o endereço de saída." />}
+        {trajetos.sugestao && !!r.dados?.rotas.length && <p className="dica-salvar">Escolha a rota de {trajetos.sugestao.sentido === "ida" ? "ida" : "volta"} de <strong>{trajetos.sugestao.nome}</strong>. <button onClick={() => trajetos.setSugestao(null)}>Cancelar</button></p>}
         {r.carregando && <Esperando n={4} />}
         {r.erro && <Aviso texto={r.erro} repetir={r.repetir} />}
         {r.dados && !r.dados.rotas.length && <Aviso texto="Não achei rota só de ônibus para esse horário. Tente sair em outro horário." />}

@@ -1,8 +1,9 @@
-import { IconArrowsExchange, IconSearch, IconWheelchair } from "@tabler/icons-react";
+import { IconArrowsExchange, IconBus, IconSearch, IconWheelchair } from "@tabler/icons-react";
 import { useEffect, useMemo, useState } from "react";
 import { corDaPlaca, decodificar, hora, numeroCurto } from "../core/apresentar";
 import { buscarLinhas } from "../core/linhas";
 import type { Itinerario, LinhaCatalogo, Veiculo } from "../core/tipos";
+import type { Etapa } from "../core/viagem";
 import { irPara, useDados, useRecentes } from "../dados";
 import { AoVivo, Aviso, Esperando, Fontes, Mapa, Placa, Voltar } from "../partes/comuns";
 
@@ -48,7 +49,7 @@ export function Linhas({ texto, setTexto }: { texto: string; setTexto: (t: strin
 }
 
 /** `pedido` pode ser a posição do sentido ("0", "1") ou o sentido da SPTrans ("s1", "s2"). */
-export function DetalheLinha({ id, pedido }: { id: string; pedido?: string }) {
+export function DetalheLinha({ id, pedido, iniciar }: { id: string; pedido?: string; iniciar: (e: Etapa[]) => void }) {
   const { lista, erro: erroLista, carregar } = useCatalogo();
   const linha = lista?.find((l) => l.id === id);
   const recentes = useRecentes<string>("linhas", (x) => x);
@@ -69,6 +70,12 @@ export function DetalheLinha({ id, pedido }: { id: string; pedido?: string }) {
   const tracos = useMemo(() => [{ coords, cor }], [coords, cor]);
   const pontos = useMemo(() => it?.pontos.map((p) => ({ id: p.id, lat: p.lat, lon: p.lon, pequeno: true })), [it]);
   const veiculos = useMemo(() => vivo.dados?.veiculos.map((v) => ({ id: v.prefixo, lat: v.lat, lon: v.lon, rotulo: numeroCurto(id), cor })), [vivo.dados, id, cor]);
+  const [escolhendo, setEscolhendo] = useState(false);
+  const descerEm = (i: number) => {
+    if (!it) return;
+    iniciar([{ linha: id, destino: it.destino, cor: linha?.cor, pontos: it.pontos.slice(0, i + 1), desenho: it.desenho }]);
+    irPara("viagem");
+  };
   const n = vivo.dados?.veiculos.length ?? 0;
   const acessiveis = vivo.dados?.veiculos.filter((v) => v.acessivel).length ?? 0;
 
@@ -84,11 +91,17 @@ export function DetalheLinha({ id, pedido }: { id: string; pedido?: string }) {
         {r.erro && !it && <Aviso texto={r.erro} repetir={r.repetir} />}
         {it && <>
           <p className="resumo-vivo">{vivo.dados ? n ? <><span className="luz" />{n === 1 ? "1 ônibus na rua agora" : `${n} ônibus na rua agora`}{acessiveis > 0 && <span className="sub"><IconWheelchair size={17} aria-hidden />{acessiveis === n ? (n === 1 ? "acessível" : "todos acessíveis") : `${acessiveis} acessíveis`}</span>}</> : "Nenhum ônibus na rua neste sentido agora." : vivo.erro ?? "Procurando os ônibus…"}</p>
+          {!escolhendo && <button className="botao ambar cheio entrei" onClick={() => setEscolhendo(true)}><IconBus size={21} aria-hidden />Entrei neste ônibus</button>}
+          {escolhendo && <h2 className="pergunta" ref={(h) => h?.scrollIntoView({ block: "start" })}>Em que ponto você vai descer?</h2>}
+          {escolhendo && <ol className="trajeto escolha" style={{ "--cor": cor } as React.CSSProperties}>{it.pontos.map((p, i) => i > 0 && <li key={`${p.id}${i}`}><button onClick={() => descerEm(i)}><strong>{p.nome}</strong>{p.referencia && <span className="sub">{p.referencia}</span>}</button></li>)}</ol>}
+          {escolhendo && <button className="botao claro cheio" onClick={() => setEscolhendo(false)}>Cancelar</button>}
+          {!escolhendo && <>
           <h2>Próximas saídas do ponto inicial</h2>
           <p className="sub"><AoVivo sim={false} /></p>
           <div className="partidas">{it.partidas.slice(0, 12).map((p) => <span key={p}>{hora(p)}</span>)}</div>
           <h2>{it.pontos.length} pontos</h2>
           <ol className="trajeto" style={{ "--cor": cor } as React.CSSProperties}>{it.pontos.map((p, i) => <li key={`${p.id}${i}`}><strong>{p.nome}</strong>{p.referencia && <span className="sub">{p.referencia}</span>}</li>)}</ol>
+          </>}
         </>}
         <Fontes />
       </section>
