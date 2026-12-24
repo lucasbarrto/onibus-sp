@@ -91,6 +91,11 @@ describe("olho vivo", () => {
     expect(juntarChegadas([v], [p(8), p(38), p(68)]).map((c) => [c.minutos, c.aoVivo])).toEqual([[5, true], [38, false], [68, false]]);
     expect(agruparChegadas(juntarChegadas([v], [p(8), p(38)]))[0]).toMatchObject({ minutos: [5, 38], certos: 1, aoVivo: true });
   });
+  it("não esconde o próximo ônibus da tabela", () => {
+    const p = (minutos: number) => ({ linha: "6027-10", destino: "", sentido: 1 as const, minutos, aoVivo: false });
+    // Caso real no ponto Guaratiba B/C.
+    expect(juntarChegadas([{ ...p(9), aoVivo: true }], [p(3), p(18), p(48), p(63)]).map((c) => c.minutos)).toEqual([9, 18, 48, 63]);
+  });
   it("conserta nome com acento trocado", () => {
     expect(["Term. áGua Espraiada", "éDen", "Pça. da Sé", "Jd. São José", "METRÔ ÁGUA"].map(arrumarNome)).toEqual(["Term. Água Espraiada", "Éden", "Pça. da Sé", "Jd. São José", "METRÔ ÁGUA"]);
   });

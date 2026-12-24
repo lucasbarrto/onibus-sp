@@ -32,11 +32,11 @@ export function juntarChegadas(aoVivo: Chegada[], previstas: Chegada[]): Chegada
   const uteis = aoVivo.filter((c) => daqui.has(chave(c)) || !linhas.has(c.linha));
   const ultimoVivo = new Map<string, number>();
   for (const c of uteis) ultimoVivo.set(chave(c), Math.max(ultimoVivo.get(chave(c)) ?? 0, c.minutos));
-  /** Mais da metade do intervalo entre dois ônibus da linha, com no mínimo 5 min. */
+  /** Metade do intervalo entre dois ônibus da linha, com no mínimo 5 min. */
   const folga = (k: string) => {
     const m = previstas.filter((c) => chave(c) === k).map((c) => c.minutos).sort((a, b) => a - b);
     const saltos = m.slice(1).map((x, i) => x - m[i]!).sort((a, b) => a - b);
-    return Math.max(5, (saltos[saltos.length >> 1] ?? 10) * 0.6);
+    return Math.max(5, (saltos[saltos.length >> 1] ?? 10) / 2);
   };
   return [
     ...uteis.map((c) => { const p = daqui.get(chave(c)); return p ? { ...c, destino: p.destino, ...(p.cor ? { cor: p.cor } : {}) } : c; }),

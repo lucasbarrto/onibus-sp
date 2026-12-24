@@ -77,4 +77,6 @@ const lista = [...linhas.values()].sort((a, b) => a.id.localeCompare(b.id));
 const n = {}; for (const l of lista) n[l.sentidos.length] = (n[l.sentidos.length] ?? 0) + 1;
 console.log(`${lista.length} linhas. Por número de sentidos:`, n);
 if (lista.length < 800) throw new Error("Linhas de menos: catálogo não gravado, confira a fonte.");
-writeFileSync(new URL("../src/dados/linhas.json", import.meta.url), `[\n${lista.map((l) => JSON.stringify(l)).join(",\n")}\n]\n`);
+// A fonte escreve "áGua": conserta a primeira letra acentuada, como arrumarNome em src/core/transitous.ts.
+const texto = lista.map((l) => JSON.stringify(l)).join(",\n").replace(/(^|[^\p{L}])([à-ÿ])(\p{Lu})(?=\p{Ll}|")/gu, (_, a, b, c) => a + b.toUpperCase() + c.toLowerCase());
+writeFileSync(new URL("../src/dados/linhas.json", import.meta.url), `[\n${texto}\n]\n`);
