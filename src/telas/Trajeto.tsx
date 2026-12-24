@@ -3,10 +3,11 @@ import { useMemo, useState } from "react";
 import { agruparChegadas, corDaPlaca, decodificar, minutosAPe, nomeLegivel, numeroCurto, onibusNoMapa, quadroDosOnibus, tempoCurto, textoDistancia } from "../core/apresentar";
 import { distancia } from "../core/geo";
 import { outro, separarChegadas, type Caminho, type Sentido, type Trajeto } from "../core/trajetos";
-import type { Chegada, Coord } from "../core/tipos";
+import type { Coord } from "../core/tipos";
 import type { Etapa } from "../core/viagem";
-import { irPara, useDados } from "../dados";
-import { Aviso, Esperando, Fontes, LinhaChegada, Mapa, Placa, Voltar } from "../partes/comuns";
+import { irPara } from "../dados";
+import { useChegadas } from "../passagens";
+import { Aviso, Esperando, Fontes, LinhaChegada, LinhaPassou, Mapa, Placa, Voltar } from "../partes/comuns";
 import type { ControleTrajetos } from "../trajetos";
 
 const TEXTO = { ida: "Indo", volta: "Voltando" } as const;
@@ -58,8 +59,8 @@ export function TelaTrajeto({ trajeto, sentido, eu, c, iniciar, escolher }: {
   trajeto?: Trajeto; sentido: Sentido; eu: Coord | null; c: ControleTrajetos; iniciar: (e: Etapa[]) => void; escolher: (t: Trajeto, s: Sentido) => void;
 }) {
   const caminho = trajeto?.[sentido], etapa = caminho?.etapas[0], ponto = etapa?.pontos[0];
-  const r = useDados<{ chegadas: Chegada[] }>(ponto ? `chegadas?ponto=${ponto.id}` : null, 10000);
-  const { minha, outras } = useMemo(() => separarChegadas(r.dados?.chegadas ?? [], etapa?.linha ?? ""), [r.dados, etapa]);
+  const r = useChegadas(ponto);
+  const { minha, outras } = useMemo(() => separarChegadas(r.chegadas ?? [], etapa?.linha ?? ""), [r.chegadas, etapa]);
   const meus = agruparChegadas(minha), demais = agruparChegadas(outras);
   const cor = corDaPlaca(etapa?.cor);
   const veiculos = useMemo(() => onibusNoMapa(minha).map((o) => ({ ...o, tempo: tempoCurto(o.minutos) })), [minha]);
@@ -81,7 +82,7 @@ export function TelaTrajeto({ trajeto, sentido, eu, c, iniciar, escolher }: {
         {r.carregando && <Esperando n={1} />}
         {r.erro && !r.dados && <Aviso texto={r.erro} repetir={r.repetir} />}
         {r.erro && r.dados && <p className="sub alerta">Sem atualização agora. Os tempos podem estar velhos.</p>}
-        <div className="lista meu-onibus">{meus.map((g) => <LinhaChegada key={g.sentido} g={g} aoTocar={() => irPara(`linha/${g.linha}/s${g.sentido}`)} />)}</div>
+        <div className="lista meu-onibus">{r.passaram.filter((p) => p.linha === etapa.linha).map((p) => <LinhaPassou key={`passou${p.id}`} p={p} agora={r.agora} />)}{meus.map((g) => <LinhaChegada key={g.sentido} g={g} aoTocar={() => irPara(`linha/${g.linha}/s${g.sentido}`)} />)}</div>
         {r.dados && !meus.length && <div className="item"><Placa linha={etapa.linha} cor={cor} /><span className="meio"><strong>{nomeLegivel(etapa.destino)}</strong><span className="sub">Nenhum previsto nas próximas horas</span></span></div>}
         <button className="botao ambar cheio entrei" onClick={() => { iniciar(caminho.etapas); irPara("viagem"); }}><IconBus size={21} aria-hidden />Entrei no {numeroCurto(etapa.linha)}</button>
         <p className="sub">Descer em {descida.nome}, {etapa.pontos.length - 1 === 1 ? "no próximo ponto" : `depois de ${etapa.pontos.length - 1} pontos`}.{caminho.etapas.slice(1).map((e) => ` Depois, pegar o ${numeroCurto(e.linha)} em ${e.pontos[0]!.nome}.`)}</p>
