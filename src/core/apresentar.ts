@@ -42,6 +42,26 @@ export function agruparChegadas(chegadas: Chegada[], porLinha = 3): GrupoChegada
 /** Verde para ônibus confirmado ao vivo, com destaque a menos de 5 min; vermelho para horário só estimado. */
 export const situacao = (aoVivo: boolean, minutos: number): "estimado" | "certo" | "certo-perto" => (!aoVivo ? "estimado" : minutos < 5 ? "certo-perto" : "certo");
 
+export interface OnibusNoMapa { id: string; lat: number; lon: number; rotulo: string; cor: string; minutos: number }
+/** Ônibus confirmados que chegam ao ponto em até 30 min, com a posição de agora: só o próximo de cada linha. */
+export function onibusNoMapa(chegadas: Chegada[]): OnibusNoMapa[] {
+  const saida = new Map<string, OnibusNoMapa>(), linhas = new Set<string>();
+  for (const c of [...chegadas].sort((a, b) => a.minutos - b.minutos)) {
+    if (!c.aoVivo || !c.veiculo || c.minutos > 30 || saida.has(c.veiculo.prefixo) || linhas.has(`${c.linha}|${c.sentido}`)) continue;
+    const { prefixo, lat, lon } = c.veiculo;
+    if (!lat || !lon) continue;
+    linhas.add(`${c.linha}|${c.sentido}`);
+    saida.set(prefixo, { id: prefixo, lat, lon, rotulo: numeroCurto(c.linha), cor: corDaPlaca(c.cor), minutos: c.minutos });
+  }
+  return [...saida.values()];
+}
+/** O que o mapa precisa enquadrar: o ponto e os ônibus a até 20 min (ou os mais próximos, se só houver mais longe). */
+export function quadroDosOnibus(ponto: { lat: number; lon: number }, onibus: OnibusNoMapa[]): [number, number][] {
+  const perto = onibus.filter((o) => o.minutos <= 20);
+  return [ponto, ...(perto.length ? perto : onibus.slice(0, 2))].map((c) => [c.lon, c.lat]);
+}
+export const tempoCurto = (min: number) => (min <= 1 ? "Já" : `${min} min`);
+
 /** Primeiro ônibus ao vivo que dá para pegar, já contando a caminhada até o ponto. */
 export function onibusQueDaTempo(chegadas: Chegada[], linha: string, sentido: number, caminhada: number): Chegada | undefined {
   return chegadas.filter((c) => c.aoVivo && c.linha === linha && c.sentido === sentido && c.minutos >= caminhada).sort((a, b) => a.minutos - b.minutos)[0];

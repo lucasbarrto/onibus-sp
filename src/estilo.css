@@ -28,7 +28,8 @@ h2 { font-size: 1rem; font-weight: 700; margin: 24px 0 4px; }
 .abas a[aria-current] svg { background: var(--ambar); border-radius: 12px; padding: 3px 14px; box-sizing: content-box; margin: -3px 0; }
 
 .area-mapa { position: relative; flex: 0 0 42%; }
-.area-mapa .mapa { position: absolute; inset: 0 0 -22px; background: #e6ebe8; }
+.area-mapa.grande { flex-basis: 60%; }
+.area-mapa .mapa { isolation: isolate; z-index: 0; position: absolute; inset: 0 0 -22px; background: #e6ebe8; }
 .mapa-falhou { display: grid; place-items: center; color: var(--texto-2); font-size: .9rem; }
 .folha { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; background: var(--fundo); border-radius: 22px 22px 0 0; padding: 20px 18px 16px; z-index: 2; }
 .busca-topo { position: absolute; top: calc(12px + env(safe-area-inset-top)); left: 14px; right: 14px; height: 52px; border-radius: 16px; background: var(--papel); padding: 0 16px; display: flex; align-items: center; gap: 10px; font-weight: 620; font-size: 1.03rem; box-shadow: 0 2px 10px rgb(23 34 43 / .14); z-index: 2; }
@@ -36,11 +37,13 @@ h2 { font-size: 1rem; font-weight: 700; margin: 24px 0 4px; }
 .localizar, .voltar { position: absolute; z-index: 2; box-shadow: 0 2px 10px rgb(23 34 43 / .14); }
 .localizar { right: 14px; bottom: 12px; } .voltar { left: 14px; top: calc(12px + env(safe-area-inset-top)); }
 .borda { border: 1px solid var(--fio); }
+.ver { position: absolute; left: 14px; bottom: 12px; z-index: 2; box-shadow: 0 2px 10px rgb(23 34 43 / .2); }
 .flutua { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 2; white-space: nowrap; }
 .marca-eu { width: 20px; height: 20px; border-radius: 50%; background: var(--asfalto); border: 3px solid #fff; box-shadow: 0 0 0 9px rgb(23 34 43 / .13); }
 .marca-destino { width: 22px; height: 22px; border-radius: 50%; background: var(--ambar); border: 4px solid var(--asfalto); }
-.marca-onibus { color: #fff; font: 720 13px "Archivo Variable", sans-serif; font-stretch: 82%; padding: 4px 7px 4px 18px; border-radius: 7px; border: 2px solid #fff; z-index: 1; }
-.marca-onibus::before { content: ""; position: absolute; left: 6px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; background: #7dffb0; }
+.marca-onibus { width: 16px; height: 16px; border-radius: 50%; background: var(--cor); border: 3px solid #fff; box-shadow: 0 0 0 1.5px var(--cor); }
+.marca-onibus > div { position: absolute; left: 50%; top: 50%; display: flex; border: 2px solid var(--cor); border-radius: 7px; overflow: hidden; background: #fff; font: 720 13px/1 "Archivo Variable", sans-serif; font-stretch: 82%; white-space: nowrap; }
+.marca-onibus b { font-weight: inherit; background: var(--cor); color: #fff; padding: 4px 6px 5px 4px; } .marca-onibus span { color: var(--verde); padding: 4px 6px 5px; }
 
 .placa { font-stretch: 78%; font-weight: 750; font-size: 1.15rem; line-height: 1; color: #fff; border-radius: 8px; min-width: 68px; padding: 8px; text-align: center; flex: none; }
 .placa-larga { font-size: 1.6rem; padding: 12px 10px; }

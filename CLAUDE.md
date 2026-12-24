@@ -40,6 +40,8 @@ Conceito: o letreiro do ônibus no bolso. O número da linha e os minutos são o
 - Verde `#0b7338`: ônibus confirmado ao vivo; a menos de 5 min, os minutos ficam em fundo verde cheio.
 - Confirmado com até 1 min aparece como "Já". Depois que passa, vira "Passou há 1 min" e "há 2 min", em cinza, e some.
   A SPTrans não informa a passagem: `src/core/passagens.ts` deduz quando o ônibus sai da lista, com o app aberto no ponto.
+- Tocar num ponto afasta o mapa e mostra os ônibus confirmados que chegam em até 30 min, com linha e minutos.
+  Horário estimado não tem posição, então não aparece no mapa.
 - O app atualiza as chegadas a cada 10 s. O GPS dos ônibus manda posição a cada 40 s mais ou menos, e a SPTrans adia a
   previsão quando o ônibus fica preso: o tempo pode ficar parado sem ser erro do app.
 - Vermelho `#c0261c`: tempo sem confirmação, sempre com o texto "Horário previsto (estimado)".
