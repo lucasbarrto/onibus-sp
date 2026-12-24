@@ -34,7 +34,7 @@ function CampoLugar({ rotulo, valor, icone, foco, aoEscolher, podeEu, pedirLocal
     <div className="campo" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) { setAberto(false); setTexto(nome(valor)); } }}>
       <label>{icone}<input value={texto} placeholder={rotulo} aria-label={rotulo} autoFocus={foco} autoComplete="off" enterKeyHint="search" maxLength={120}
         onFocus={(e) => { setAberto(true); e.target.select(); }} onChange={(e) => { setTexto(e.target.value); setAberto(true); }}
-        onKeyDown={(e) => { if (e.key === "Enter" && opcoes[0]) escolher(opcoes[0]); if (e.key === "Escape") setAberto(false); }} /></label>
+        onKeyDown={(e) => { if (e.key === "Enter" && opcoes[0] && (consulta === texto.trim() || !consulta && texto === nome(valor))) escolher(opcoes[0]); if (e.key === "Escape") setAberto(false); }} /></label>
       {aberto && (podeEu || opcoes.length > 0 || consulta) && (
         <div className="sugestoes" tabIndex={-1}>
           {podeEu && valor !== "eu" && <button onClick={() => { pedirLocal(); escolher("eu"); }}><IconCurrentLocation size={20} aria-hidden /><span className="meio"><strong>Minha localização</strong></span></button>}

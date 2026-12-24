@@ -33,6 +33,9 @@ Uso no celular, instalado na tela inicial. Visual moderno, bonito e fácil de en
 - **Conferido com dados reais:** o código do ponto é o mesmo nas duas fontes; o sentido GTFS 0/1 é 1/2 na Olho Vivo;
   `hr` e `t` usam o mesmo fuso; `sl` 1 vai para `lt0` e `sl` 2 vai para `lt1`.
 
+- **Endereço com número** (`src/core/endereco.ts`): a busca do Transitous exige espaço depois da vírgula e troca de rua
+  quando não conhece o número. Por isso o app separa rua e número, busca os dois e fica na rua digitada.
+
 ## Decisões
 - Sem banco e sem login. Vercel em `gru1`.
 - Antes do primeiro deploy: auditoria básica (`auditor-seguranca`) e OK do Lucas.
