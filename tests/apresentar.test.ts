@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import linhas from "../src/dados/linhas.json";
-import { agruparChegadas, contrasteComBranco, corDaPlaca, decodificar, duracao, nomeLegivel, numeroCurto, onibusNoMapa, onibusQueDaTempo, quadroDosOnibus, situacao, textoDistancia, textoSaida } from "../src/core/apresentar";
+import { agruparChegadas, contrasteComBranco, corDaPlaca, decodificar, duracao, nomeLegivel, numeroCurto, onibusNoMapa, quadroDosOnibus, situacao, textoDistancia, textoSaida } from "../src/core/apresentar";
 
 describe("apresentação", () => {
   it("decodifica polyline (exemplo oficial do Google)", () => {
@@ -16,12 +16,6 @@ describe("apresentação", () => {
     const c = (linha: string, minutos: number, sentido: 1 | 2 = 1) => ({ linha, minutos, sentido, destino: "LAPA", aoVivo: true });
     const g = agruparChegadas([c("a", 1), c("b", 2), c("a", 3), c("a", 4), c("a", 9), c("a", 5, 2)]);
     expect(g.map((x) => [x.linha, x.sentido, x.minutos])).toEqual([["a", 1, [1, 3, 4]], ["b", 1, [2]], ["a", 2, [5]]]);
-  });
-  it("não sugere ônibus que passa antes de você chegar ao ponto", () => {
-    const c = (minutos: number, extra = {}) => ({ linha: "6200-10", sentido: 1 as const, minutos, destino: "", aoVivo: true, ...extra });
-    const lista = [c(5), c(6, { aoVivo: false }), c(7, { sentido: 2 }), c(12), c(20)];
-    expect(onibusQueDaTempo(lista, "6200-10", 1, 6)?.minutos).toBe(12);
-    expect(onibusQueDaTempo(lista, "6200-10", 1, 30)).toBeUndefined();
   });
   it("confirmado é verde, com destaque abaixo de 5 min; estimado nunca é verde", () => {
     expect([situacao(true, 0), situacao(true, 4), situacao(true, 5), situacao(false, 2)]).toEqual(["certo-perto", "certo-perto", "certo", "estimado"]);

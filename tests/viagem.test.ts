@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { avancar, avisoDaViagem, comecar, progresso, proximaEtapa, type Etapa, type Viagem } from "../src/core/viagem";
+import { avancar, avisoDaViagem, caminhoDaEtapa, comecar, progresso, proximaEtapa, type Etapa, type Viagem } from "../src/core/viagem";
 
 const LAT = -23.55, LON = -46.63, M = 1 / 111320, K = M / Math.cos((LAT * Math.PI) / 180);
 const em = (x: number, y = 0) => ({ lat: LAT + y * M, lon: LON + x * K });
@@ -60,6 +60,16 @@ describe("viagem", () => {
   it("com troca, a segunda etapa começa do zero", () => {
     const v = proximaEtapa(andar(comecar([reta, { ...reta, linha: "2" }], 0), ate(1800)).v, 9e5);
     expect(v).toMatchObject({ atual: 1, fase: "abordo", s: null, inicio: 0 });
+  });
+  it("desenha só do embarque até a descida quando o caminho é da linha inteira", () => {
+    const cod = (n: number) => { let v = n < 0 ? -2 * n - 1 : 2 * n, t = ""; while (v >= 32) { t += String.fromCharCode((v % 32) + 95); v = Math.floor(v / 32); } return t + String.fromCharCode(v + 63); };
+    let lat = 0, lon = 0;
+    const pontos = reta.pontos.map((p) => { const y = Math.round(p.lat * 1e6), x = Math.round(p.lon * 1e6), t = cod(y - lat) + cod(x - lon); lat = y; lon = x; return t; }).join("");
+    const c = caminhoDaEtapa({ ...reta, pontos: reta.pontos.slice(2, 5), desenho: { pontos, precisao: 6 } });
+    expect(c.length).toBeLessThanOrEqual(5);
+    expect([c[0]![0], c.at(-1)![0]]).toEqual([reta.pontos[2]!.lon, reta.pontos[4]!.lon]);
+    for (const [x] of c) { expect(x).toBeGreaterThan(reta.pontos[2]!.lon - 2e-6); expect(x).toBeLessThan(reta.pontos[4]!.lon + 2e-6); }
+    expect(caminhoDaEtapa(reta)).toHaveLength(7);
   });
   it("sobrevive a salvar e abrir de novo", () => {
     const a = andar(comecar([reta], 0), ate(700)).v;

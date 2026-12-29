@@ -107,3 +107,32 @@ describe("olho vivo", () => {
     expect((await r.json()).chegadas).toHaveLength(1);
   });
 });
+
+describe("ônibus na troca", () => {
+  const depois = (min: number) => new Date(Date.now() + min * 60000 + 30000).toISOString();
+  const passa = (linha: string, min: number, fim = "-23.5") => ({ place: { name: "P", stopId: "br-sao-paulo_1", lat: -23.51, lon: -46.6, departure: depois(min) }, mode: "BUS", headsign: "Lapa", routeShortName: linha, tripId: linha + min, nextStops: [{ name: "F", lat: Number(fim), lon: -46.6 }] });
+  it("com `em`, junta os horários de agora com os de quando a pessoa chega, sem repetir", async () => {
+    vi.stubEnv("SPTRANS_TOKEN", "");
+    const horas: (string | null)[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (u: string) => { const t = new URL(u).searchParams.get("time"); horas.push(t); return json({ stopTimes: t ? [passa("1000-10", 30), passa("1000-10", 70)] : [passa("1000-10", 5), passa("1000-10", 30)] }); }));
+    const { GET } = await import("../api/chegadas");
+    const r = await (await GET(pedido("chegadas?ponto=br-sao-paulo_1&em=60"))).json();
+    expect(r.chegadas.map((c: { minutos: number }) => c.minutos)).toEqual([5, 30, 70]);
+    expect(horas[0]).toBeNull();
+    const falta = (Date.parse(horas[1]!) - Date.now()) / 60000;
+    expect(falta).toBeGreaterThan(49); expect(falta).toBeLessThanOrEqual(60);
+    expect((await GET(pedido("chegadas?ponto=br-sao-paulo_1&em=-5"))).status).toBe(400);
+  });
+  it("lista as linhas sem buscar o desenho de cada uma; com `linha`, traz só o dela", async () => {
+    const viagens: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (u: string) => {
+      if (u.includes("/trip")) { viagens.push(new URL(u).searchParams.get("tripId")!); return json({ legs: [{ legGeometry: { points: "abc", precision: 6 } }] }); }
+      return json({ stopTimes: [passa("1000-10", 5), passa("2000-10", 6), passa("3000-10", 7, "-23.4")] });
+    }));
+    const { GET } = await import("../api/servem"), linhas = async (x: string) => (await (await GET(pedido(`servem?ponto=br-sao-paulo_1&para=-23.5,-46.6${x}`))).json()).linhas;
+    expect((await linhas("&desenho=0")).map((l: { linha: string }) => l.linha)).toEqual(["1000-10", "2000-10"]);
+    expect(viagens).toEqual([]);
+    expect(await linhas("&linha=2000-10")).toMatchObject([{ linha: "2000-10", desenho: { pontos: "abc" } }]);
+    expect(viagens).toEqual(["2000-106"]);
+  });
+});
