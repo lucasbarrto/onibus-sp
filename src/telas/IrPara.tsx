@@ -1,4 +1,4 @@
-import { IconArrowsSort, IconChevronDown, IconCurrentLocation, IconHistory, IconMapPin, IconTrain, IconWalk } from "@tabler/icons-react";
+import { IconArrowsSort, IconChevronDown, IconCurrentLocation, IconHistory, IconMapPin, IconTrain, IconTrash, IconWalk } from "@tabler/icons-react";
 import { useEffect, useMemo, useState } from "react";
 import { corDaPlaca, decodificar, duracao, hora, nomeDoTrilho, nomeLegivel, numeroCurto, textoDistancia, textoSaida } from "../core/apresentar";
 import { pelaEntrada } from "../core/entradas";
@@ -49,6 +49,7 @@ export function CampoLugar({ rotulo, valor, icone, foco, aoEscolher, podeEu, ped
           {podeEu && valor !== "eu" && <button onClick={() => { pedirLocal(); escolher("eu"); }}><IconCurrentLocation size={20} aria-hidden /><span className="meio"><strong>Minha localização</strong></span></button>}
           {meus.map((l) => { const Icone = iconeDoLugar(l.id); return <button key={l.id} onClick={() => escolher(comoPonta(l), false)}><Icone size={20} aria-hidden /><span className="meio"><strong>{l.nome}</strong><span className="sub">{l.lugar.nome}</span></span></button>; })}
           {opcoes.map((l) => <button key={`${l.lat}${l.lon}${l.nome}`} onClick={() => escolher(l)}>{consulta ? <IconMapPin size={20} aria-hidden /> : <IconHistory size={20} aria-hidden />}<span className="meio"><strong>{l.nome}</strong><span className="sub">{l.detalhe}</span></span></button>)}
+          {!consulta && opcoes.length > 0 && <button className="limpar" onClick={recentes.limpar}><IconTrash size={20} aria-hidden />Limpar histórico</button>}
           {consulta && r.carregando && <p className="sub">Procurando…</p>}
           {consulta && r.erro && <p className="sub">{r.erro}</p>}
           {consulta && r.dados && !opcoes.length && !meus.length && <p className="sub">Não achei esse lugar. Tente o nome da rua com o número.</p>}
@@ -124,7 +125,7 @@ function DetalheRota({ rota, chega, fim, agora, iniciar, de, para, trajetos, esc
   );
 }
 
-export function IrPara({ local, pedir, viagem, setViagem, aberta, iniciar, trajetos, escolher, lugares, verRotas }: { lugares: MeuLugar[]; verRotas: (v: Viagem) => void; trajetos: ControleTrajetos; escolher: Escolher; iniciar: (e: Etapa[]) => void; local: EstadoLocal; pedir: () => void; viagem: Viagem; setViagem: (v: Viagem) => void; aberta: number | null }) {
+export function IrPara({ local, pedir, viagem, setViagem, aberta, buscar, iniciar, trajetos, escolher, lugares, verRotas }: { /** Já abre a lista do destino: só para quem tocou em "Para onde você vai?" na tela Perto. */ buscar: boolean; lugares: MeuLugar[]; verRotas: (v: Viagem) => void; trajetos: ControleTrajetos; escolher: Escolher; iniciar: (e: Etapa[]) => void; local: EstadoLocal; pedir: () => void; viagem: Viagem; setViagem: (v: Viagem) => void; aberta: number | null }) {
   const { de, para, quando, modo = "onibus", todosPontos = false, entrada } = viagem;
   const area = (p: Ponta) => (p && p !== "eu" ? p.area : undefined), chega = !!area(para);
   const areas = `${area(para) ? `&area=${area(para)}` : ""}${area(de) ? `&areaDe=${area(de)}` : ""}${entrada === undefined ? "" : `&entrada=${entrada}`}`;
@@ -152,7 +153,7 @@ export function IrPara({ local, pedir, viagem, setViagem, aberta, iniciar, traje
         <h1>Ir para</h1>
         <div className="campos">
           <CampoLugar rotulo="Saindo de onde?" valor={de} icone={<IconCurrentLocation size={20} aria-hidden />} aoEscolher={(p) => mudar({ de: p, todosPontos: false, entrada: undefined })} podeEu pedirLocal={pedir} salvos={lugares} />
-          <CampoLugar rotulo="Para onde você vai?" valor={para} icone={<IconMapPin size={20} className="ambar" aria-hidden />} foco={!para} aoEscolher={(p) => mudar({ para: p, entrada: undefined })} podeEu={false} pedirLocal={pedir} salvos={lugares} />
+          <CampoLugar rotulo="Para onde você vai?" valor={para} icone={<IconMapPin size={20} className="ambar" aria-hidden />} foco={buscar && !para} aoEscolher={(p) => mudar({ para: p, entrada: undefined })} podeEu={false} pedirLocal={pedir} salvos={lugares} />
           <button className="inverter" onClick={() => mudar({ de: para, para: de, todosPontos: false, entrada: undefined })} aria-label="Inverter origem e destino"><IconArrowsSort size={20} aria-hidden /></button>
         </div>
         <div className="quando">
