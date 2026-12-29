@@ -46,6 +46,13 @@ function ritmoDeAgora(t: Trecho, vivo: AoVivoPorPonto, prefixo?: string): number
   return tempos.length ? tempos.sort((a, b) => a - b)[tempos.length >> 1]! * MIN : null;
 }
 
+/** Linhas com um ônibus que, agora, passa no embarque e depois na descida do trecho. */
+function outrasAgora(t: Trecho, vivo: AoVivoPorPonto): string[] {
+  const descidas = vivo.get(t.pontos?.at(-1)?.id ?? "") ?? [];
+  return [...new Set((vivo.get(t.pontoId ?? "") ?? []).filter((c) => c.veiculo && c.linha !== t.linha
+    && descidas.some((d) => d.linha === c.linha && d.sentido === c.sentido && d.veiculo?.prefixo === c.veiculo!.prefixo && d.minutos > c.minutos)).map((c) => c.linha))];
+}
+
 /**
  * Refaz os horários da rota, trecho por trecho: usa o ônibus que está mesmo vindo e o tempo que ele leva até a descida,
  * que já inclui o trânsito de agora. Sem ao vivo, fica o horário da tabela.
@@ -76,7 +83,8 @@ export function ajustarRota(rota: Rota, vivo: AoVivoPorPonto, agora: number): Ro
     }
     if (t.tipo === "onibus") dura = ritmoDeAgora(t, vivo, vem?.veiculo?.prefixo) ?? dura;
     livre = inicio + dura;
-    trechos.push({ ...t, inicio: iso(inicio), fim: iso(livre), minutos: Math.round(dura / MIN), ...(aoVivo ? { aoVivo } : {}) });
+    const outras = t.tipo === "onibus" ? outrasAgora(t, vivo) : [];
+    trechos.push({ ...t, inicio: iso(inicio), fim: iso(livre), minutos: Math.round(dura / MIN), ...(aoVivo ? { aoVivo } : {}), ...(outras.length ? { outras } : {}) });
   });
   let t0 = ms(trechos[0]!.inicio);
   for (const t of rota.trechos.slice(0, primeiro).reverse()) {
@@ -92,6 +100,12 @@ export function caminhada(de: Coord, ate: Coord): { metros: number; minutos: num
   const metros = Math.round(distancia(de, ate) * 1.3);
   return { metros, minutos: metros < 40 ? 0 : Math.ceil(metros / 72) };
 }
+
+/** A busca que evita andar muito na troca devolve a caminhada com tempo em dobro: volta ao tempo real, e o resto vira espera. */
+export const andarDeVerdade = (r: Rota): Rota => ({ ...r, trechos: r.trechos.map((t, i) => {
+  const minutos = Math.max(1, Math.ceil((t.metros ?? 0) / 72));
+  return !anda(t) || !i || i === r.trechos.length - 1 || !t.metros || minutos >= t.minutos ? t : { ...t, minutos, fim: iso(ms(t.inicio) + minutos * MIN) };
+}) });
 
 const numeroDaRua = (nome = "") => { const m = /,\s*(\d+)/.exec(nome); return m ? Number(m[1]) : null; };
 /** Dois endereços do mesmo lado da rua: os dois números são pares ou os dois são ímpares. */
@@ -133,6 +147,33 @@ const embarque = (r: Rota) => r.trechos.find((t) => !anda(t))?.inicio ?? r.inici
 export const MIN_POR_TROCA = 10;
 const custo = (r: Rota) => ms(r.fim) + r.trechos.filter((t) => !anda(t)).slice(1).reduce((s, t) => s + (t.tipo === "trilho" ? MIN_POR_TROCA / 2 : MIN_POR_TROCA), 0) * MIN;
 
+const conduz = (r: Rota) => r.trechos.filter((t) => !anda(t));
+/** O ônibus de `o` também passa no embarque e na descida de `t`, até 1 h depois. */
+function fazOTrecho(o: Trecho, t: Trecho): boolean {
+  if (o.linha === t.linha && o.sentido === t.sentido && o.pontoId === t.pontoId) return true;
+  if (o.tipo !== "onibus" || t.tipo !== "onibus" || ms(o.inicio) > ms(t.inicio) + 60 * MIN) return false;
+  const ids = (o.pontos ?? []).map((p) => p.id), sobe = ids.indexOf(t.pontoId ?? "-"), desce = ids.lastIndexOf(t.pontos?.at(-1)?.id ?? "-");
+  return sobe >= 0 && desce > sobe;
+}
+/** Rotas pelos mesmos pontos com outra linha viram uma só: fica a melhor, com as outras linhas anotadas no trecho. */
+function juntarLinhas(rotas: Rota[]): Rota[] {
+  const saida: Rota[] = [];
+  for (const r of [...rotas].sort((a, b) => custo(a) - custo(b))) {
+    const us = conduz(r), i = saida.findIndex((x) => { const xs = conduz(x); return xs.length === us.length && us.every((t, n) => fazOTrecho(t, xs[n]!)); });
+    if (i < 0) { saida.push(r); continue; }
+    const x = saida[i]!;
+    let n = -1;
+    const trechos = x.trechos.map((t) => {
+      if (anda(t)) return t;
+      const o = us[++n]!, outras = [...new Set([...(t.outras ?? []), o.linha ?? "", ...(o.pontoId === t.pontoId && o.pontos?.at(-1)?.id === t.pontos?.at(-1)?.id ? o.outras ?? [] : [])])].filter((l) => l && l !== t.linha);
+      return outras.length ? { ...t, outras } : t;
+    });
+    const proximas = [...new Set([...(x.proximas ?? []), embarque(r), ...(r.proximas ?? [])])].filter((h) => ms(h) > ms(embarque(x))).sort().slice(0, 3);
+    saida[i] = { ...x, trechos, ...(proximas.length ? { proximas } : {}) };
+  }
+  return saida;
+}
+
 /** Junta a mesma rota em horários diferentes, tira as que não compensam e põe primeiro a melhor: chegada e trocas pesam juntas. */
 export function organizarRotas(rotas: Rota[], limite = 6): Rota[] {
   const grupos = new Map<string, Rota[]>();
@@ -141,11 +182,11 @@ export function organizarRotas(rotas: Rota[], limite = 6): Rota[] {
     const usa = r.trechos.filter((t) => !anda(t)), k = [usa[0]?.pontoId, ...usa.map((t) => `${t.linha}|${t.sentido}`)].join(">");
     grupos.set(k, [...(grupos.get(k) ?? []), r]);
   }
-  const unicas = [...grupos.values()].map((g): Rota => {
-    const [r, ...resto] = g.sort((a, b) => ms(a.fim) - ms(b.fim) || b.inicio.localeCompare(a.inicio));
+  const unicas = juntarLinhas([...grupos.values()].map((g): Rota => {
+    const [r, ...resto] = g.sort((a, b) => ms(a.fim) - ms(b.fim) || b.inicio.localeCompare(a.inicio) || a.metrosAPe - b.metrosAPe);
     const depois = [...new Set(resto.map(embarque))].filter((h) => ms(h) > ms(embarque(r!))).sort().slice(0, 3);
     return depois.length ? { ...r!, proximas: depois } : r!;
-  });
+  }));
   const primeira = Math.min(...unicas.map((r) => ms(r.fim)));
   const pior = (r: Rota, o: Rota) => o !== r && ms(o.fim) <= ms(r.fim) && ms(o.inicio) >= ms(r.inicio) && o.trocas <= r.trocas && o.metrosAPe <= r.metrosAPe + 200
     && (ms(o.fim) < ms(r.fim) || ms(o.inicio) > ms(r.inicio) || o.trocas < r.trocas);

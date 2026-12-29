@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { decodificar } from "../src/core/apresentar";
-import { ajustarRota, doTipo, organizarRotas, pontosParaConsultar, sairDoPonto } from "../src/core/rotas";
+import { ajustarRota, andarDeVerdade, doTipo, organizarRotas, pontosParaConsultar, sairDoPonto } from "../src/core/rotas";
 import { etapasCom, comoPonta, lerLugares, localComPontos, salvarCaminho, salvarLugar, separarChegadas, type Caminho } from "../src/core/trajetos";
 import { linhasQueServem, type TStopTime } from "../src/core/transitous";
 import type { Chegada, Rota, Trecho } from "../src/core/tipos";
@@ -74,6 +74,21 @@ describe("lista de rotas", () => {
     // Caso real, Itaquera > Sé: trem e metrô chegam 8 min antes do metrô direto.
     expect(organizarRotas([rota(trem("L3", 0, 34)), rota(trem("L11", 4, 12), trem("L3", 14, 26))]).map((x) => x.trocas)).toEqual([1, 0]);
     expect(organizarRotas([rota(bus("1", 0, 34)), rota(bus("2", 4, 12), bus("3", 14, 26, "C", "D"))]).map((x) => x.trocas)).toEqual([0, 1]);
+  });
+  it("junta as linhas que fazem o mesmo trecho e mantém caminhos diferentes", () => {
+    const passa = (l: string, a: number, b: number, ...ids: string[]): Trecho => ({ ...bus(l, a, b, ids[0]!, ids.at(-1)!), pontos: ids.map((i) => p(i)) });
+    const l = organizarRotas([
+      rota(bus("1", 0, 20), bus("6000", 25, 35, "C", "D")), rota(bus("1", 0, 20), passa("6960", 28, 40, "X", "C", "D", "E")),
+      rota(bus("1", 0, 20), bus("tarde", 86, 96, "C", "D")), rota(bus("1", 5, 24, "A", "G"), bus("6076", 30, 41, "H", "I"))]);
+    expect(l.map((r) => [r.trechos[1]!.linha, r.trechos[1]!.outras])).toEqual([["6000", ["6960"]], ["6076", undefined]]);
+  });
+  it("ao vivo: anota a linha cujo ônibus passa no embarque e depois na descida", () => {
+    const vivo = new Map([["A", [vem("1", 3, "x"), vem("2", 5, "y"), vem("3", 6, "z"), vem("4", 9, "w")]], ["B", [vem("1", 20, "x"), vem("2", 25, "y"), vem("4", 2, "w")]]]);
+    expect(ajustarRota(rota(bus("1", 3, 20)), vivo, T0).trechos[0]!.outras).toEqual(["2"]);
+  });
+  it("volta a caminhada da troca ao tempo real, sem mexer na chegada", () => {
+    const r = andarDeVerdade(rota(pe(0, 4), bus("1", 4, 20), { ...pe(20, 34), metros: 435 }, bus("2", 36, 50), pe(50, 57)));
+    expect([r.trechos.map((t) => t.minutos), min(r.trechos[2]!.fim), min(r.fim)]).toEqual([[4, 16, 7, 14, 7], 27, 57]);
   });
   it("filtra pelo tipo de trajeto", () => {
     const x = (linha: string, modo: "metro" | "trem"): Trecho => ({ ...bus(linha, 5, 9), tipo: "trilho", modo });
