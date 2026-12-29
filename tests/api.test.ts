@@ -26,6 +26,41 @@ describe("entrada", () => {
   });
 });
 
+describe("rotas pelo ponto escolhido", () => {
+  const p = (stopId?: string) => ({ name: "P", lat: -23.5, lon: -46.6, stopId });
+  const perna = (mode: string, stopId?: string) => ({ mode, from: p(stopId), to: p("br-sao-paulo_9"), startTime: "2026-12-29T11:10:00Z", endTime: "2026-12-29T11:30:00Z", duration: 1200, routeShortName: "1", legGeometry: { points: "", precision: 6 } });
+  const viagem = (...legs: unknown[]) => ({ startTime: "2026-12-29T11:10:00Z", endTime: "2026-12-29T11:30:00Z", duration: 1200, transfers: 0, legs });
+  const url = (pontos: string) => pedido(`rotas?de=-23.5,-46.6&para=-23.6,-46.7&quando=2026-12-29T11:00:00Z&pontos=${encodeURIComponent(pontos)}`);
+  it("busca a partir do ponto; sem rota nele, avisa e usa os outros", async () => {
+    const origens: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (u: string) => {
+      const de = new URL(u).searchParams.get("fromPlace")!; origens.push(de);
+      if (de === "br-sao-paulo_404") return new Response("", { status: 400 });
+      return json({ direct: [], itineraries: [viagem(perna("BUS", de.startsWith("br-") ? de : "br-sao-paulo_7"))] });
+    }));
+    const { GET } = await import("../api/rotas");
+    const bom = await (await GET(url("br-sao-paulo_1@-23.5,-46.6"))).json();
+    expect([origens, bom.foraDoPonto, bom.rotas[0].trechos[0].pontoId]).toEqual([["br-sao-paulo_1"], undefined, "br-sao-paulo_1"]);
+    const sem = await (await GET(url("br-sao-paulo_404@-23.5,-46.6"))).json();
+    expect([sem.foraDoPonto, sem.rotas[0].trechos[0].pontoId]).toEqual([true, "br-sao-paulo_7"]);
+  });
+  it("se o ponto só tem rota muito mais tarde, mostra os outros; e recusa tipo desconhecido", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (u: string) => {
+      const de = new URL(u).searchParams.get("fromPlace")!, tarde = { startTime: "2026-12-29T13:00:00Z", endTime: "2026-12-29T13:30:00Z" };
+      return json({ direct: [], itineraries: [de.startsWith("br-") ? { ...viagem({ ...perna("BUS", de), ...tarde }), ...tarde } : viagem(perna("BUS", "br-sao-paulo_7"))] });
+    }));
+    const { GET } = await import("../api/rotas");
+    expect(await (await GET(url("br-sao-paulo_1@-23.5,-46.6"))).json()).toMatchObject({ foraDoPonto: true, rotas: [{ trechos: [{ pontoId: "br-sao-paulo_7" }] }] });
+    expect((await GET(pedido("rotas?de=-23.5,-46.6&para=-23.6,-46.7&modo=aviao"))).status).toBe(400);
+  });
+  it("recusa ponto fora do formato, longe de São Paulo ou mais de 3, sem consultar ninguém", async () => {
+    const f = vi.fn(); vi.stubGlobal("fetch", f);
+    const { GET } = await import("../api/rotas"), um = "br-sao-paulo_1@-23.5,-46.6";
+    for (const v of ["x@-23.5,-46.6", "br-sao-paulo_1", "br-sao-paulo_1@0,0", [um, um, um, um].join(";"), "br-sao-paulo_1&a=b@-23.5,-46.6"]) expect((await GET(url(v))).status).toBe(400);
+    expect(f).not.toHaveBeenCalled();
+  });
+});
+
 describe("olho vivo", () => {
   it("sem token: chegadas usam o horário previsto e o ao vivo avisa", async () => {
     vi.stubEnv("SPTRANS_TOKEN", ""); vi.stubGlobal("fetch", vi.fn(async () => json(partida)));

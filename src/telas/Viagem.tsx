@@ -74,11 +74,11 @@ export function TelaViagem({ c }: { c: ControleViagem }) {
           {e.pontos.map((x, i) => {
             const ultimo = i === e.pontos.length - 1, estado = i < p.passados ? "passado" : i === p.passados && v.s !== null ? "agora" : "";
             return <li key={`${x.id}${i}`} className={estado} aria-current={estado === "agora" ? "step" : undefined}><strong>{x.nome}</strong>
-              <span className="sub">{ultimo ? <b className="descer"><IconFlag size={15} aria-hidden />Você desce aqui</b> : estado === "passado" ? "Já passou" : estado === "agora" ? "Próximo ponto" : x.referencia}</span></li>;
+              <span className="sub">{ultimo ? <b className="descer"><IconFlag size={15} aria-hidden />Você desce aqui</b> : estado === "passado" ? "" : estado === "agora" ? "Próximo ponto" : x.referencia}</span></li>;
           })}
         </ol>
         {v.fase === "abordo" && <>
-          <p className="sub nota-viagem">{c.telaAcesa ? "A tela vai ficar acesa. " : ""}Deixe este app aberto na tela: com o celular bloqueado ou em outro app, os avisos param.</p>
+          <p className="sub nota-viagem">Deixe o app aberto: com a tela bloqueada, os avisos param.</p>
           <button className="botao claro cheio" onClick={encerrar}>Encerrar viagem</button></>}
       </section>
     </main>

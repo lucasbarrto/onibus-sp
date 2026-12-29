@@ -39,7 +39,7 @@ export function Linhas({ texto, setTexto }: { texto: string; setTexto: (t: strin
       <section className="corpo lista-corpo">
         {erro && <Aviso texto="Não consegui carregar a lista de linhas." repetir={carregar} />}
         {!lista && !erro && <Esperando />}
-        {lista && !texto.trim() && (vistas.length ? <><h2>Vistas há pouco</h2><div className="lista">{vistas.map((l) => <Item key={l.id} l={l} />)}</div></> : <Aviso texto="Digite o número, como 8000, ou um lugar por onde ela passa no nome, como Lapa." />)}
+        {lista && !texto.trim() && vistas.length > 0 && <><h2>Vistas há pouco</h2><div className="lista">{vistas.map((l) => <Item key={l.id} l={l} />)}</div></>}
         {lista && texto.trim() && !achadas.length && <Aviso texto="Nenhuma linha da SPTrans com esse número ou nome." />}
         <div className="lista">{achadas.map((l) => <Item key={l.id} l={l} />)}</div>
         <Fontes />

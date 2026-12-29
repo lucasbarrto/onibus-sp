@@ -7,13 +7,10 @@ import type { Coord, PontoPerto } from "../core/tipos";
 import { coordTexto, irPara, useDados, type EstadoLocal } from "../dados";
 import { Aviso, Esperando, Fontes, LinhaChegada, LinhaPassou, Mapa } from "../partes/comuns";
 import type { Sentido, Trajeto } from "../core/trajetos";
-import type { MeusLugares } from "../core/trajetos";
-import type { Viagem } from "./IrPara";
-import { AtalhosLugares } from "./Lugares";
 import { MeusTrajetos } from "./Trajeto";
 import { Instalar } from "../partes/Instalar";
 
-export function Perto({ local, pedir, trajetos, escolher: escolherRota, lugares, verRotas }: { lugares: MeusLugares; verRotas: (v: Viagem) => void; local: EstadoLocal; pedir: () => void; trajetos: Trajeto[]; escolher: (t: Trajeto, s: Sentido) => void }) {
+export function Perto({ local, pedir, trajetos, escolher: escolherRota }: { local: EstadoLocal; pedir: () => void; trajetos: Trajeto[]; escolher: (t: Trajeto, s: Sentido) => void }) {
   const [area, setArea] = useState<Coord | null>(null); // lugar escolhido arrastando o mapa
   const [olhando, setOlhando] = useState<Coord | null>(null);
   const [escolhido, setEscolhido] = useState<string | null>(null);
@@ -58,13 +55,12 @@ export function Perto({ local, pedir, trajetos, escolher: escolherRota, lugares,
         {local.fase !== "parado" && <button className="redondo localizar" onClick={pedir} aria-label="Ir para minha localização"><IconCurrentLocation size={22} aria-hidden /></button>}
       </div>
       <section className="folha">
-        <AtalhosLugares lugares={lugares} ir={verRotas} />
         <MeusTrajetos lista={trajetos} escolher={escolherRota} />
         {!base && local.fase === "buscando" && <><h1>Achando você</h1><Esperando /></>}
         {!base && local.fase !== "buscando" && (
           <div className="inicio">
             <h1>Que ônibus passa perto?</h1>
-            <p className="sub">{local.erro ?? (local.coord ? "Você está fora da Grande São Paulo. Arraste o mapa até a região que quer ver." : "Mostre onde você está ou arraste o mapa até a região que quer ver.")}</p>
+            {(local.erro || local.coord) && <p className="sub">{local.erro ?? "Você está fora da Grande São Paulo. Arraste o mapa até a região que quer ver."}</p>}
             {!local.coord && <button className="botao ambar cheio" onClick={pedir}><IconCurrentLocation size={20} aria-hidden />Usar minha localização</button>}
           </div>
         )}
@@ -80,7 +76,7 @@ export function Perto({ local, pedir, trajetos, escolher: escolherRota, lugares,
           {chegadas.erro && chegadas.dados && <p className="sub alerta">Sem atualização agora. Os tempos podem estar velhos.</p>}
           {chegadas.dados && !grupos.length && !recentes.length && <Aviso texto="Nada previsto para este ponto nas próximas horas." />}
           <div className="lista">{recentes.map((p) => <LinhaPassou key={`passou${p.id}`} p={p} agora={agora} />)}{grupos.map((g) => <LinhaChegada key={`${g.linha}${g.sentido}`} g={g} aoTocar={() => irPara(`linha/${g.linha}/s${g.sentido}`)} />)}</div>
-          {chegadas.em && !chegadas.erro && <p className="atualizado">Atualizado às {new Date(chegadas.em).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo" })}, a cada 10 segundos</p>}
+          {chegadas.em && !chegadas.erro && <p className="atualizado">Atualizado às {new Date(chegadas.em).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo" })}</p>}
           <Instalar />
           {estacoes.length > 0 && <>
             <h2>Metrô e trem perto</h2>

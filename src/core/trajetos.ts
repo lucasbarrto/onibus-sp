@@ -1,4 +1,5 @@
-import type { Chegada, LinhaServe, Lugar } from "./tipos.js";
+import type { Chegada, Coord, LinhaServe, Lugar, Ponto } from "./tipos.js";
+import { distancia } from "./geo.js";
 import type { Etapa } from "./viagem.js";
 import { semAcento } from "./linhas.js";
 
@@ -43,16 +44,47 @@ export function etapasCom(caminho: Caminho, l?: LinhaServe): Etapa[] {
   return [nova, ...resto].filter((e) => !e.modo);
 }
 
-/** Casa e trabalho: endereços guardados só neste aparelho. */
-export type NomeLugar = "casa" | "trabalho";
-export type MeusLugares = Partial<Record<NomeLugar, Lugar>>;
-export function lerLugares(texto: string | null): MeusLugares {
+/** Local salvo com o nome que a pessoa quiser, só neste aparelho. Casa e Trabalho são os dois que o app já oferece. */
+export interface MeuLugar { id: string; nome: string; lugar: Lugar; /** Pontos que a pessoa usa ao sair dali. Vazio: qualquer um. */ pontos?: Ponto[] }
+export const MAX_PONTOS = 3;
+export const FIXOS: Record<string, string> = { casa: "Casa", trabalho: "Trabalho" };
+
+/** O local como ponta da rota: mostra o nome dado pela pessoa e deixa o endereço no detalhe. */
+export const comoPonta = (l: MeuLugar): Lugar => ({ ...l.lugar, nome: l.nome, detalhe: l.lugar.nome });
+
+/** Salva um local novo ou muda o que tem o mesmo id. Devolve null se outro local já usa o nome. */
+export function salvarLugar(lista: MeuLugar[], nome: string, lugar: Lugar, id?: string, pontos: Ponto[] = []): MeuLugar[] | null {
+  const limpo = nome.trim().slice(0, 30), chave = semAcento(limpo);
+  if (!limpo || lista.some((l) => l.id !== id && semAcento(l.nome) === chave)) return null;
+  const dados = { nome: limpo, lugar, ...(pontos.length ? { pontos: pontos.slice(0, MAX_PONTOS) } : {}) };
+  if (id && lista.some((l) => l.id === id)) return lista.map((l) => (l.id === id ? { id, ...dados } : l));
+  const base = id ?? (chave.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "local");
+  let novo = base;
+  for (let i = 2; lista.some((l) => l.id === novo); i++) novo = `${base}-${i}`;
+  return [...lista, { id: novo, ...dados }];
+}
+
+/** O local salvo onde a origem está, se ele tem pontos escolhidos. O GPS erra um pouco, então `raio` dá uma folga. */
+export function localComPontos(lista: MeuLugar[], c: Coord | null, raio: number): MeuLugar | undefined {
+  if (!c) return undefined;
+  return lista.filter((l) => l.pontos?.length && distancia(l.lugar, c) <= raio).sort((a, b) => distancia(a.lugar, c) - distancia(b.lugar, c))[0];
+}
+
+const pontoBom = (p?: Ponto) => !!p && /^br-sao-paulo_\d{1,12}$/.test(p.id) && typeof p.nome === "string" && Number.isFinite(p.lat) && Number.isFinite(p.lon);
+
+/** Lê os locais do aparelho e descarta o que estiver quebrado. Entende também o formato antigo, só com casa e trabalho. */
+export function lerLugares(texto: string | null): MeuLugar[] {
   try {
-    const v = JSON.parse(texto ?? "{}") as MeusLugares | null, saida: MeusLugares = {};
-    for (const n of ["casa", "trabalho"] as const) {
-      const l = v?.[n];
-      if (l && typeof l.nome === "string" && l.nome && Number.isFinite(l.lat) && Number.isFinite(l.lon)) saida[n] = { nome: l.nome, detalhe: String(l.detalhe ?? ""), lat: l.lat, lon: l.lon };
-    }
-    return saida;
-  } catch { return {}; }
+    const v: unknown = JSON.parse(texto ?? "[]");
+    const itens = Array.isArray(v) ? (v as Partial<MeuLugar>[]) : Object.keys(FIXOS).map((id) => ({ id, nome: FIXOS[id], pontos: undefined, lugar: (v as Record<string, Lugar> | null)?.[id] }));
+    const vistos = new Set<string>();
+    return itens.flatMap((x) => {
+      const l = x?.lugar;
+      if (!x?.id || typeof x.id !== "string" || vistos.has(x.id) || !x.nome || typeof x.nome !== "string") return [];
+      if (!l || typeof l.nome !== "string" || !l.nome || !Number.isFinite(l.lat) || !Number.isFinite(l.lon)) return [];
+      vistos.add(x.id);
+      const pontos = (Array.isArray(x.pontos) ? x.pontos : []).filter(pontoBom).slice(0, MAX_PONTOS);
+      return [{ id: x.id, nome: x.nome, lugar: { nome: l.nome, detalhe: String(l.detalhe ?? ""), lat: l.lat, lon: l.lon }, ...(pontos.length ? { pontos } : {}) }];
+    });
+  } catch { return []; }
 }
