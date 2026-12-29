@@ -21,7 +21,8 @@ export function Perto({ local, pedir, trajetos, escolher: escolherRota }: { loca
   const lista = pontos.dados?.pontos ?? [];
   const ponto = lista.find((p) => p.id === escolhido) ?? lista.find((p) => !p.modo) ?? lista[0];
   const estacoes = lista.filter((p) => p.modo && p.id !== ponto?.id).slice(0, 6);
-  const chegadas = useChegadas(ponto);
+  const [verOnibus, setVerOnibus] = useState(false);
+  const chegadas = useChegadas(ponto, verOnibus);
   const grupos = useMemo(() => agruparChegadas(chegadas.chegadas ?? []), [chegadas.chegadas]);
   const { passaram: recentes, agora } = chegadas;
   useEffect(() => { setArea(null); setOlhando(null); setEscolhido(null); setVerOnibus(false); setQuadro(undefined); }, [local.coord]);
@@ -30,7 +31,6 @@ export function Perto({ local, pedir, trajetos, escolher: escolherRota }: { loca
   const onibus = useMemo(() => onibusNoMapa(chegadas.chegadas ?? []), [chegadas.chegadas]);
   const veiculos = useMemo(() => onibus.map((o) => ({ ...o, tempo: tempoCurto(o.minutos) })), [onibus]);
   // Tocar num ponto afasta o mapa para mostrar os ônibus. Enquadra uma vez só, para não brigar com o dedo da pessoa.
-  const [verOnibus, setVerOnibus] = useState(false);
   const [quadro, setQuadro] = useState<[number, number][]>();
   const [vista, setVista] = useState(0);
   const enquadrado = useRef<string | null>(null);
