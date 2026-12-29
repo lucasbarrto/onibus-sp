@@ -55,6 +55,9 @@ export function CampoLugar({ rotulo, valor, icone, foco, aoEscolher, podeEu, ped
   );
 }
 
+/** "6960, 6970 ou 5362": as outras linhas que fazem o mesmo trecho. */
+const listaOu = (l: string[]) => l.map(numeroCurto).join(", ").replace(/, ([^,]+)$/, " ou $1");
+
 function Faixa({ rota }: { rota: Rota }) {
   const uteis = rota.trechos.filter((t) => t.tipo !== "a-pe" || t.minutos > 0);
   return <span className="faixa">{uteis.map((t, i) => t.tipo !== "a-pe"
@@ -106,6 +109,7 @@ function DetalheRota({ rota, fim, agora, iniciar, de, para, trajetos, escolher }
                     <p className="sub">Embarque em {t.de}</p><p className="sub">Desça em {t.para}, {t.paradas === 1 ? "na próxima estação" : `depois de ${t.paradas} estações`} ({t.minutos} min)</p></div>
                 : <div><a className="linha-passo" href={`#/linha/${t.linha}/s${t.sentido}`}><Placa linha={t.linha ?? ""} cor={t.cor} /><strong>{nomeLegivel(t.destino ?? "")}</strong></a>
                     {perto(t) ? <ProximoOnibus trecho={t} caminhada={antes} /> : <p className="proximo"><AoVivo sim={!!t.aoVivo} /></p>}
+                    {!!t.outras?.length && <p className="sub">Também serve: {listaOu(t.outras)}</p>}
                     <p className="sub">Suba em {t.de}</p><p className="sub">Desça em {t.para}, {t.paradas === 1 ? "no próximo ponto" : `depois de ${t.paradas} pontos`} ({t.minutos} min)</p></div>}
             </li>))}
           <li><span className="hora">{hora(rota.fim)}</span><div><strong>Você chegou</strong></div></li>
@@ -169,6 +173,7 @@ export function IrPara({ local, pedir, viagem, setViagem, aberta, iniciar, traje
           <button className="cartao" key={`${x.inicio}${i}`} onClick={() => irPara(`ir/${i}`)}>
             <span className="cabeca"><span className="tempo">{x.minutos < 60 ? <>{x.minutos} <small>min</small></> : duracao(x.minutos)}</span><span className="sub">chega às {hora(x.fim)}</span></span>
             <Faixa rota={x} />
+            {x.trechos.filter((t) => t.outras?.length).map((t) => <span className="sub outras" key={t.inicio}>No lugar do <strong>{numeroCurto(t.linha ?? "")}</strong>: {listaOu(t.outras!)}</span>)}
             <span className="pe"><strong>{textoSaida(x.inicio, agora)}</strong><span className="sub">{x.trocas === 0 ? "Sem troca" : x.trocas === 1 ? "1 troca" : `${x.trocas} trocas`}, {textoDistancia(x.metrosAPe)} a pé</span></span>
             <span className="sub"><AoVivo sim={!!x.aoVivo} />{!!x.proximas?.length && `, também às ${x.proximas.map(hora).join(", ")}`}</span>
           </button>))}
