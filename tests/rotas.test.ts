@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { ajustarRota, organizarRotas, pontosParaConsultar } from "../src/core/rotas";
-import { etapasCom, lerLugares, salvarCaminho, separarChegadas, type Caminho } from "../src/core/trajetos";
+import { decodificar } from "../src/core/apresentar";
+import { ajustarRota, doTipo, organizarRotas, pontosParaConsultar, sairDoPonto } from "../src/core/rotas";
+import { etapasCom, comoPonta, lerLugares, localComPontos, salvarCaminho, salvarLugar, separarChegadas, type Caminho } from "../src/core/trajetos";
 import { linhasQueServem, type TStopTime } from "../src/core/transitous";
 import type { Chegada, Rota, Trecho } from "../src/core/tipos";
 
@@ -57,9 +58,46 @@ describe("lista de rotas", () => {
   });
   it("mantém a rota mais demorada se ela tem menos trocas", () => {
     const r = organizarRotas([rota(bus("1", 2, 40)), rota(bus("2", 3, 15), bus("3", 16, 30, "C", "D"))]);
+    expect(r.map((x) => x.trechos[0]!.linha)).toEqual(["1", "2"]);
+  });
+  it("não põe 4 ônibus na frente de 2 que chegam na mesma hora", () => {
+    // Caso real: 637R e 6118 chegavam às 23:39, como a rota de 4 ônibus que saía 17 min depois.
+    const quatro = rota(bus("7001", 20, 30), bus("6014", 32, 45, "C", "D"), bus("7016", 47, 60, "E", "F"), bus("6118", 64, 82, "G", "H"));
+    expect(organizarRotas([quatro, rota(bus("637R", 3, 50), bus("6118", 64, 82, "G", "H"))]).map((x) => x.trechos[0]!.linha)).toEqual(["637R"]);
+  });
+  it("mantém e põe na frente a rota com mais trocas quando ela poupa bastante tempo", () => {
+    const r = organizarRotas([rota(bus("1", 2, 60)), rota(bus("2", 3, 15), bus("3", 16, 30, "C", "D"))]);
     expect(r.map((x) => x.trechos[0]!.linha)).toEqual(["2", "1"]);
   });
+  it("trocar para metrô ou trem pesa menos, e rota de 1 troca continua na lista", () => {
+    const trem = (linha: string, a: number, b: number): Trecho => ({ ...bus(linha, a, b, linha), tipo: "trilho", modo: "trem" });
+    // Caso real, Itaquera > Sé: trem e metrô chegam 8 min antes do metrô direto.
+    expect(organizarRotas([rota(trem("L3", 0, 34)), rota(trem("L11", 4, 12), trem("L3", 14, 26))]).map((x) => x.trocas)).toEqual([1, 0]);
+    expect(organizarRotas([rota(bus("1", 0, 34)), rota(bus("2", 4, 12), bus("3", 14, 26, "C", "D"))]).map((x) => x.trocas)).toEqual([0, 1]);
+  });
+  it("filtra pelo tipo de trajeto", () => {
+    const x = (linha: string, modo: "metro" | "trem"): Trecho => ({ ...bus(linha, 5, 9), tipo: "trilho", modo });
+    const l = [rota(bus("so", 0, 4)), rota(bus("m", 0, 4), x("L3", "metro")), rota(bus("t", 0, 4), x("L11", "trem"))];
+    const nomes = (m: Parameters<typeof doTipo>[1]) => doTipo(l, m).map((r) => r.trechos[0]!.linha);
+    expect([nomes(""), nomes("onibus"), nomes("metro"), nomes("trem")]).toEqual([["so", "m", "t"], ["so"], ["m"], ["t"]]);
+  });
   it("aguenta lista vazia", () => expect(organizarRotas([])).toEqual([]));
+});
+
+describe("sair do ponto escolhido", () => {
+  const casa = { lat: -23.5, lon: -46.6 }, A = "br-sao-paulo_1", ponto = { id: A, nome: "Rua X, 100", lat: -23.503, lon: -46.6 };
+  // Outra empresa: mesmo ponto (6 m), longe demais (28 m), do outro lado da rua (número ímpar) e sem número.
+  const outra = (linha: string, lat: number, nome = "R. X, 102 - Centro") => rota({ ...bus(linha, 12, 30, "br-ARTESP_9"), pontos: [{ ...p("br-ARTESP_9"), nome, lat }, p("B")] });
+  it("fica só com as rotas que embarcam nele e soma a caminhada até lá", () => {
+    const r = sairDoPonto([rota(bus("1", 10, 30, A)), rota(bus("2", 10, 20, "br-sao-paulo_2")), rota(pe(5, 9), bus("3", 9, 20, A)), outra("4", -23.50305), outra("5", -23.50325), outra("6", -23.50305, "R. X, 101"), outra("7", -23.50305, "Oposto ao 100")], casa, ponto);
+    expect(r.map((x) => x.trechos[1]!.linha)).toEqual(["1", "4"]);
+    // 334 m em linha reta: 434 m pelas ruas, 7 min.
+    expect([min(r[0]!.inicio), min(r[0]!.fim), r[0]!.minutos, r[0]!.trechos[0]!.metros, r[0]!.trocas]).toEqual([3, 30, 27, 434, 0]);
+    expect(decodificar(r[0]!.trechos[0]!.desenho.pontos, 5)).toEqual([[-46.6, -23.5], [-46.6, -23.503]]);
+  });
+  it("não inventa caminhada quando o local salvo já é o ponto", () => {
+    expect(sairDoPonto([rota(bus("1", 10, 30, A))], ponto, ponto)[0]!.trechos).toHaveLength(1);
+  });
 });
 
 describe("trajeto por ponto", () => {
@@ -82,8 +120,28 @@ describe("trajeto por ponto", () => {
     expect(etapasCom(c, { ...e("2"), sentido: 1 }).map((x) => x.linha)).toEqual(["2", "9"]);
     expect(salvarCaminho([], "T", "ida", c)[0]!.ida).toBe(c);
   });
-  it("lê casa e trabalho e ignora o que estiver quebrado", () => {
-    expect(lerLugares(JSON.stringify({ casa: l, trabalho: { nome: "x" }, outro: l }))).toEqual({ casa: l });
-    for (const ruim of [null, "x", "null", "[]"]) expect(lerLugares(ruim)).toEqual({});
+  it("lê os locais salvos, aproveita o formato antigo e ignora o que estiver quebrado", () => {
+    expect(lerLugares(JSON.stringify({ casa: l, trabalho: { nome: "x" }, outro: l }))).toEqual([{ id: "casa", nome: "Casa", lugar: l }]);
+    const academia = { id: "academia", nome: "Academia", lugar: l };
+    expect(lerLugares(JSON.stringify([academia, academia, { id: "x", nome: "X", lugar: { nome: "sem lat" } }, null, { nome: "sem id", lugar: l }]))).toEqual([academia]);
+    for (const ruim of [null, "x", "null", "[]", "{}", "3"]) expect(lerLugares(ruim)).toEqual([]);
+  });
+  it("salva quantos locais a pessoa quiser, muda o que já existe e recusa nome repetido", () => {
+    let x = salvarLugar([], "Casa", l, "casa")!;
+    x = salvarLugar(x, " Casa da mãe ", { ...l, nome: "Rua A, 1" })!;
+    x = salvarLugar(x, "Casa-da-mãe!", l)!;
+    expect(x.map((y) => [y.id, y.nome])).toEqual([["casa", "Casa"], ["casa-da-mae", "Casa da mãe"], ["casa-da-mae-2", "Casa-da-mãe!"]]);
+    expect(salvarLugar(x, "CASA", l)).toBeNull();
+    expect(salvarLugar(x, "  ", l)).toBeNull();
+    expect(salvarLugar(x, "Mãe", l, "casa-da-mae")!.map((y) => y.nome)).toEqual(["Casa", "Mãe", "Casa-da-mãe!"]);
+    const pontos = ["1", "2", "3", "4"].map((n) => ({ ...p(`br-sao-paulo_${n}`) }));
+    x = salvarLugar(x, "Casa", l, "casa", pontos)!;
+    expect(x[0]!.pontos).toHaveLength(3);
+    expect(lerLugares(JSON.stringify(x))).toEqual(x);
+    expect(lerLugares(JSON.stringify([{ ...x[0]!, pontos: [pontos[0], { ...pontos[1], id: "a;b" }, null] }]))[0]!.pontos).toEqual([pontos[0]]);
+    expect(localComPontos(x, { lat: -23.501, lon: -46.6 }, 150)?.nome).toBe("Casa");
+    expect(localComPontos(x, { lat: -23.503, lon: -46.6 }, 150)).toBeUndefined();
+    expect(localComPontos(x.slice(1), l, 150)).toBeUndefined();
+    expect(comoPonta(x[1]!)).toMatchObject({ nome: "Casa da mãe", detalhe: "Rua A, 1" });
   });
 });
