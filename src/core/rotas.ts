@@ -1,5 +1,5 @@
 import { distancia } from "./geo.js";
-import type { Chegada, Rota, Trecho } from "./tipos.js";
+import type { Chegada, Coord, Modo, Rota, Trecho } from "./tipos.js";
 
 const MIN = 60000;
 const ms = (iso: string) => Date.parse(iso);
@@ -87,9 +87,53 @@ export function ajustarRota(rota: Rota, vivo: AoVivoPorPonto, agora: number): Ro
   return { ...rota, inicio: iso(t0), fim: iso(livre), minutos: Math.round((livre - t0) / MIN), trechos, ...(trechos[primeiro]!.aoVivo ? { aoVivo: true } : {}) };
 }
 
+/** Caminhada até um ponto: linha reta mais 30% de desvio das ruas, a 72 m por minuto. */
+export function caminhada(de: Coord, ate: Coord): { metros: number; minutos: number } {
+  const metros = Math.round(distancia(de, ate) * 1.3);
+  return { metros, minutos: metros < 40 ? 0 : Math.ceil(metros / 72) };
+}
+
+const numeroDaRua = (nome = "") => { const m = /,\s*(\d+)/.exec(nome); return m ? Number(m[1]) : null; };
+/** Dois endereços do mesmo lado da rua: os dois números são pares ou os dois são ímpares. */
+const mesmoLado = (a?: string, b?: string) => { const x = numeroDaRua(a), y = numeroDaRua(b); return x !== null && y !== null && x % 2 === y % 2; };
+
+/** Linha reta como polyline codificada, com 5 casas. */
+function reta(...cs: Coord[]): string {
+  let texto = "", lat = 0, lon = 0;
+  const numero = (n: number) => { let v = n < 0 ? -2 * n - 1 : 2 * n; while (v >= 32) { texto += String.fromCharCode((v % 32) + 95); v = Math.floor(v / 32); } texto += String.fromCharCode(v + 63); };
+  for (const c of cs) { const a = Math.round(c.lat * 1e5), b = Math.round(c.lon * 1e5); numero(a - lat); numero(b - lon); lat = a; lon = b; }
+  return texto;
+}
+
+/**
+ * Rotas buscadas a partir de um ponto escolhido: fica com as que embarcam nele e põe na frente a caminhada desde a origem.
+ * O mesmo ponto pode ter outro código na rede de outra empresa, mas a fonte também junta os dois lados da rua, e o outro
+ * lado é justamente o que a pessoa não quer. Só vale a até 12 m e com número par ou ímpar igual; na dúvida, fica de fora.
+ */
+export function sairDoPonto(rotas: Rota[], origem: Coord, ponto: Coord & { id: string; nome?: string }): Rota[] {
+  const { metros, minutos } = caminhada(origem, ponto);
+  return rotas.flatMap((r) => {
+    const t = r.trechos[0];
+    const sobe = t?.pontos?.[0];
+    if (!t || anda(t) || (t.pontoId !== ponto.id && (!sobe || distancia(sobe, ponto) > 12 || !mesmoLado(sobe.nome, ponto.nome)))) return [];
+    if (!minutos) return [r];
+    const inicio = iso(ms(r.inicio) - minutos * MIN);
+    const pe: Trecho = { tipo: "a-pe", de: "Origem", para: t.de, inicio, fim: r.inicio, minutos, metros, desenho: { pontos: reta(origem, ponto), precisao: 5 } };
+    return [{ ...r, inicio, minutos: r.minutos + minutos, metrosAPe: r.metrosAPe + metros, trechos: [pe, ...r.trechos] }];
+  });
+}
+
+/** Fica com as rotas do tipo pedido: "metro" e "trem" precisam mesmo usar o metrô ou o trem. */
+export const doTipo = (rotas: Rota[], modo: Modo): Rota[] =>
+  modo === "" ? rotas : rotas.filter((r) => (modo === "onibus" ? r.trechos.every((t) => t.tipo !== "trilho") : r.trechos.some((t) => t.modo === modo)));
+
 const embarque = (r: Rota) => r.trechos.find((t) => !anda(t))?.inicio ?? r.inicio;
 
-/** Junta a mesma rota em horários diferentes, tira as que não compensam e põe primeiro quem chega antes. */
+/** Quantos minutos uma troca a mais precisa poupar para valer a pena: cada uma é mais uma espera. Metrô e trem passam a toda hora: pesam a metade. */
+export const MIN_POR_TROCA = 10;
+const custo = (r: Rota) => ms(r.fim) + r.trechos.filter((t) => !anda(t)).slice(1).reduce((s, t) => s + (t.tipo === "trilho" ? MIN_POR_TROCA / 2 : MIN_POR_TROCA), 0) * MIN;
+
+/** Junta a mesma rota em horários diferentes, tira as que não compensam e põe primeiro a melhor: chegada e trocas pesam juntas. */
 export function organizarRotas(rotas: Rota[], limite = 6): Rota[] {
   const grupos = new Map<string, Rota[]>();
   for (const r of rotas) {
@@ -105,8 +149,10 @@ export function organizarRotas(rotas: Rota[], limite = 6): Rota[] {
   const primeira = Math.min(...unicas.map((r) => ms(r.fim)));
   const pior = (r: Rota, o: Rota) => o !== r && ms(o.fim) <= ms(r.fim) && ms(o.inicio) >= ms(r.inicio) && o.trocas <= r.trocas && o.metrosAPe <= r.metrosAPe + 200
     && (ms(o.fim) < ms(r.fim) || ms(o.inicio) > ms(r.inicio) || o.trocas < r.trocas);
+  // Troca demais: outra rota tem menos trocas e chega quase junto. Com até 1 troca, a rota fica como opção.
+  const trocaATroco = (r: Rota, o: Rota) => r.trocas > 1 && o.trocas < r.trocas && custo(o) < custo(r);
   return unicas
-    .filter((r) => ms(r.fim) <= primeira + 45 * MIN && !unicas.some((o) => pior(r, o)))
-    .sort((a, b) => ms(a.fim) - ms(b.fim) || a.minutos - b.minutos)
+    .filter((r) => ms(r.fim) <= primeira + 45 * MIN && !unicas.some((o) => pior(r, o) || trocaATroco(r, o)))
+    .sort((a, b) => custo(a) - custo(b) || a.trocas - b.trocas || a.minutos - b.minutos)
     .slice(0, limite);
 }
