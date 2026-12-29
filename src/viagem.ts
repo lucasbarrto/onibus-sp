@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { avancar, avisoDaViagem, comecar, proximaEtapa, type Etapa, type Viagem } from "./core/viagem";
-import type { Coord } from "./core/tipos";
+import { avancar, avisoDaViagem, comDesenho, comecar, proximaEtapa, type Etapa, type Viagem } from "./core/viagem";
+import type { Coord, LinhaServe } from "./core/tipos";
+import { buscar, coordTexto } from "./dados";
 
 const CHAVE = "viagem", VALIDADE = 4 * 3600000;
 function lerSalva(): Viagem | null {
@@ -54,6 +55,18 @@ export function useViagem() {
     return () => navigator.geolocation.clearWatch(id);
   }, [ativa, vez]);
 
+  // Quem entra em outra linha começa pelos pontos dela, na hora do toque; o desenho da rua vem logo depois.
+  const etapa = viagem?.etapas[viagem.atual], semDesenho = etapa && !etapa.desenho.pontos ? etapa : null;
+  useEffect(() => {
+    if (!semDesenho) return;
+    const aborto = new AbortController();
+    buscar<{ linhas: LinhaServe[] }>(`servem?ponto=${semDesenho.pontos[0]!.id}&para=${coordTexto(semDesenho.pontos.at(-1)!)}&linha=${semDesenho.linha}`, aborto.signal).then(({ linhas }) => {
+      const d = linhas[0]?.desenho;
+      if (d?.pontos && ref.current && !aborto.signal.aborted) guardar(comDesenho(ref.current, semDesenho, d));
+    }, () => {}); // sem o desenho, a viagem segue pela linha reta entre os pontos
+    return () => aborto.abort();
+  }, [semDesenho]);
+
   // Com a tela apagada o navegador para o GPS, então ela fica acesa durante a viagem.
   const [telaAcesa, setTelaAcesa] = useState(false);
   const abordo = viagem?.fase === "abordo";
@@ -77,7 +90,7 @@ export function useViagem() {
   return {
     viagem, eu, erro, telaAcesa,
     iniciar: (etapas: Etapa[]) => { liberarSom(); setErro(null); guardar(comecar(etapas, Date.now())); },
-    seguir: () => { liberarSom(); if (ref.current) guardar(proximaEtapa(ref.current, Date.now())); },
+    seguir: (l?: LinhaServe) => { liberarSom(); if (ref.current) guardar(proximaEtapa(ref.current, Date.now(), l)); },
     encerrar: () => { guardar(null); setEu(null); setErro(null); },
     tentarDeNovo: () => { setErro(null); setVez((x) => x + 1); },
   };

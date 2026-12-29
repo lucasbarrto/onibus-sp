@@ -1,13 +1,13 @@
-import { IconBookmark, IconBus, IconCheck, IconPlus } from "@tabler/icons-react";
+import { IconBookmark, IconCheck, IconPlus } from "@tabler/icons-react";
 import { useMemo, useState } from "react";
 import { agruparChegadas, corDaPlaca, decodificar, minutosAPe, nomeLegivel, numeroCurto, onibusNoMapa, quadroDosOnibus, tempoCurto, textoDistancia } from "../core/apresentar";
 import { distancia } from "../core/geo";
-import { etapasCom, outro, separarChegadas, type Caminho, type Sentido, type Trajeto } from "../core/trajetos";
+import { etapasCom, opcoesDeEntrada, outro, separarChegadas, type Caminho, type Sentido, type Trajeto } from "../core/trajetos";
 import type { Coord, LinhaServe } from "../core/tipos";
 import type { Etapa } from "../core/viagem";
 import { coordTexto, irPara, useDados } from "../dados";
 import { useChegadas } from "../passagens";
-import { Aviso, Esperando, Fontes, LinhaChegada, LinhaPassou, Mapa, Placa, Voltar } from "../partes/comuns";
+import { Aviso, EntreiNoOnibus, Esperando, Fontes, LinhaChegada, LinhaPassou, Mapa, Placa, Voltar } from "../partes/comuns";
 import type { ControleTrajetos } from "../trajetos";
 
 const TEXTO = { ida: "Indo", volta: "Voltando" } as const;
@@ -64,7 +64,6 @@ export function TelaTrajeto({ trajeto, sentido, eu, c, iniciar, escolher }: {
   // O trajeto é do ponto, não de uma linha: vale qualquer uma que também pare perto da descida.
   const s = useDados<{ linhas: LinhaServe[] }>(ponto && fim ? `servem?ponto=${ponto.id}&para=${coordTexto(fim)}` : null);
   const linhas = s.dados?.linhas;
-  const [entrando, setEntrando] = useState(false);
   const { servem: minha, outras } = useMemo(() => separarChegadas(r.chegadas ?? [], etapa?.linha ?? "", linhas), [r.chegadas, etapa, linhas]);
   const meus = agruparChegadas(minha), demais = agruparChegadas(outras);
   const cor = corDaPlaca(etapa?.cor);
@@ -75,9 +74,7 @@ export function TelaTrajeto({ trajeto, sentido, eu, c, iniciar, escolher }: {
   const chegou = !!r.dados;
   const quadro = useMemo(() => (ponto ? quadroDosOnibus(ponto, onibusNoMapa(minha)) : undefined), [ponto, chegou]);
   if (!trajeto || !caminho || !etapa || !ponto) return <main className="tela rola"><section className="corpo vazio"><h1>Trajeto não encontrado</h1><Aviso texto="Ele pode ter sido apagado."><a className="botao ambar" href="#/perto">Voltar ao início</a></Aviso></section></main>;
-  const salva = { linha: etapa.linha, destino: etapa.destino, sentido: 1 as const, cor: etapa.cor, pontos: etapa.pontos, desenho: etapa.desenho };
-  const deOnibus = (linhas ?? []).filter((l) => !l.modo);
-  const opcoes: LinhaServe[] = deOnibus.some((l) => l.linha === etapa.linha) ? deOnibus : [salva, ...deOnibus];
+  const opcoes = opcoesDeEntrada(etapa, linhas);
   const entrar = (l?: LinhaServe) => { iniciar(etapasCom(caminho, l)); irPara("viagem"); };
   const d = eu ? distancia(eu, ponto) : null, descida = etapa.pontos.at(-1)!;
   return (
@@ -94,8 +91,7 @@ export function TelaTrajeto({ trajeto, sentido, eu, c, iniciar, escolher }: {
         {r.erro && r.dados && <p className="sub alerta">Sem atualização agora. Os tempos podem estar velhos.</p>}
         <div className="lista meu-onibus">{r.passaram.filter((p) => p.linha === etapa.linha || linhas?.some((l) => l.linha === p.linha && l.sentido === p.sentido)).map((p) => <LinhaPassou key={`passou${p.id}`} p={p} agora={r.agora} />)}{meus.map((g) => <LinhaChegada key={`${g.linha}${g.sentido}`} g={g} aoTocar={() => irPara(`linha/${g.linha}/s${g.sentido}`)} />)}</div>
         {r.dados && !meus.length && <div className="item"><Placa linha={etapa.linha} cor={cor} /><span className="meio"><strong>{nomeLegivel(etapa.destino)}</strong><span className="sub">Nenhum previsto nas próximas horas</span></span></div>}
-        {!etapa.modo && !entrando && <button className="botao ambar cheio entrei" onClick={() => (opcoes.length > 1 ? setEntrando(true) : entrar(opcoes[0]))}><IconBus size={21} aria-hidden />{opcoes.length > 1 ? "Entrei no ônibus" : `Entrei no ${numeroCurto(etapa.linha)}`}</button>}
-        {entrando && <div className="salvar entrei"><strong>Em qual você entrou?</strong><div className="fichas">{opcoes.map((l) => <button key={`${l.linha}${l.sentido}`} onClick={() => entrar(l)} aria-label={`Entrei no ${numeroCurto(l.linha)}`}><Placa linha={l.linha} cor={l.cor} /></button>)}</div><button className="botao claro" onClick={() => setEntrando(false)}>Cancelar</button></div>}
+        {!etapa.modo && <EntreiNoOnibus opcoes={opcoes} aoEntrar={entrar} />}
         <p className="sub">Descer em {descida.nome} ou perto dali.{caminho.etapas.slice(1).map((e) => ` Depois, pegar o ${numeroCurto(e.linha)} em ${e.pontos[0]!.nome}.`)}</p>
         {demais.length > 0 && <><h2>{etapa.modo ? "Outros nesta estação" : "Outros ônibus neste ponto"}</h2><div className="lista">{demais.map((g) => <LinhaChegada key={`${g.linha}${g.sentido}`} g={g} aoTocar={() => irPara(`linha/${g.linha}/s${g.sentido}`)} />)}</div></>}
         <div className="acoes-trajeto">

@@ -52,5 +52,8 @@ export function lerTexto(v: string | null, formato: RegExp, nome: string): strin
   return v;
 }
 
+/** Minutos daqui até a hora que interessa, de 0 a 3 h. Vazio: agora. */
+export const lerEm = (v: string | null): number => (v ? Math.min(180, Number(lerTexto(v, /^\d{1,3}$/, "tempo"))) : 0);
+
 export const LINHA = /^[0-9A-Z]{4}-\d{2}$/;
 export const PONTO = /^br-sao-paulo_\d{1,12}$/;

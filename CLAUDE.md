@@ -14,6 +14,10 @@ Uso no celular, instalado na tela inicial. Visual moderno, bonito e fácil de en
    Trajetos salvos (Indo e Voltando) e os locais salvos (Casa, Trabalho e os que a pessoa criar, em Ir para) ficam no `localStorage`: `src/core/trajetos.ts`.
    Cada local pode ter até 3 pontos de saída: `/api/rotas?pontos=` busca a partir deles (`sairDoPonto`, que recusa o outro lado da rua), inclusive quando o GPS está a até 150 m do local.
    O trajeto é **do ponto, não da linha**: `/api/servem` acha as linhas que também param a até 400 m da descida.
+   **Troca de ônibus** (pedido em 29/12/2026): a rota nunca prende a pessoa a uma linha. Cada trecho (`TrechoOnibus`) mostra onde sobe, onde desce e as placas de todas
+   as linhas que servem, a partir da hora em que ela chega ao ponto. O Lucas recusou lista com destino e horários: minutos só a 10 min ou menos do ponto, e no máximo 3 linhas.
+   No ônibus, a hora de chegar vem da previsão da SPTrans para o ônibus junto da pessoa (`src/core/troca.ts`) e as opções se refazem. Ao descer, o mapa vira para o segundo caminho.
+   `/api/chegadas?em=` traz a tabela de daqui a tantos minutos: num ponto cheio, a normal só alcança meia hora.
    Limite da web: com a tela bloqueada ou em outro app, o GPS e os avisos param.
 
 ## Comandos

@@ -62,11 +62,6 @@ export function quadroDosOnibus(ponto: { lat: number; lon: number }, onibus: Oni
 }
 export const tempoCurto = (min: number) => (min <= 1 ? "Já" : `${min} min`);
 
-/** Primeiro ônibus ao vivo que dá para pegar, já contando a caminhada até o ponto. */
-export function onibusQueDaTempo(chegadas: Chegada[], linha: string, sentido: number, caminhada: number): Chegada | undefined {
-  return chegadas.filter((c) => c.aoVivo && c.linha === linha && c.sentido === sentido && c.minutos >= caminhada).sort((a, b) => a.minutos - b.minutos)[0];
-}
-
 /** "LGO. SÃO FRANCISCO" vira "Lgo. São Francisco". Nome que já tem minúsculas fica como está. */
 export function nomeLegivel(s: string): string {
   if (s !== s.toUpperCase()) return s;
