@@ -128,3 +128,8 @@ h2 { font-size: 1rem; font-weight: 700; margin: 24px 0 4px; }
 .dica-salvar { background: var(--papel); border-radius: 14px; padding: 6px 14px; margin-bottom: 12px; } .dica-salvar button { text-decoration: underline; min-height: 44px; }
 @media (min-width: 521px) { body { background: #dfe5e2; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+.atalhos { display: flex; gap: 8px; margin-bottom: 14px; } .atalhos .botao { flex: 1; padding: 0 10px; }
+.trecho-onibus { grid-auto-flow: column; gap: 3px; justify-content: center; align-items: center; }
+.quando { flex-wrap: wrap; gap: 4px; font-size: .88rem; } .quando button, .quando label { padding: 0 10px; white-space: nowrap; } .de-para { display: flex !important; align-items: center; gap: 8px; }
+.salvar-lugar { display: grid; gap: 14px; padding: 20px 18px; } .escolhido { display: flex; gap: 10px; } .botao:disabled { opacity: .45; cursor: default; }

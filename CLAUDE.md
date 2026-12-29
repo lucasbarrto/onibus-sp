@@ -1,16 +1,18 @@
 # Ônibus SP
 
-PWA pessoal do Lucas para andar de ônibus em São Paulo. **Só ônibus**: nada de metrô ou trem.
+PWA pessoal do Lucas para andar de ônibus, metrô e trem em São Paulo. O ônibus é o centro do app; metrô e trem
+voltaram em 28/12/2026, a pedido do Lucas (o botão "Só ônibus" em Ir para tira os dois da busca).
 Uso no celular, instalado na tela inicial. Visual moderno, bonito e fácil de entender de primeira.
 
 ## Telas da primeira versão
 1. **Perto de mim**: mapa com os pontos próximos e o que está chegando em cada um.
-2. **Ir para**: origem e destino, com opções de ônibus e trechos a pé.
+2. **Ir para**: origem e destino, com ônibus, metrô, trem e trechos a pé. Quem chega antes vem primeiro.
 3. **Linhas**: itinerário, pontos, horários e ônibus ao vivo no mapa.
 
 4. **Viagem** (`#/viagem`): depois de "Entrei no ônibus", segue o GPS e avisa a 2 pontos, a 1 ponto e na descida.
    Lógica em `src/core/viagem.ts` (sem DOM), GPS, som e tela acesa em `src/viagem.ts`. A posição não sai do aparelho.
-   Trajetos salvos (Indo e Voltando) ficam no `localStorage` do aparelho: `src/core/trajetos.ts`.
+   Trajetos salvos (Indo e Voltando) e os endereços de Casa e Trabalho ficam no `localStorage`: `src/core/trajetos.ts`.
+   O trajeto é **do ponto, não da linha**: `/api/servem` acha as linhas que também param a até 400 m da descida.
    Limite da web: com a tela bloqueada ou em outro app, o GPS e os avisos param.
 
 ## Comandos
@@ -38,6 +40,14 @@ Uso no celular, instalado na tela inicial. Visual moderno, bonito e fácil de en
   Conferido com o OpenStreetMap em 19 endereços: 37 m de diferença na mediana.
 - **Endereço com número** (`src/core/endereco.ts`): a busca do Transitous exige espaço depois da vírgula e troca de rua
   quando não conhece o número. Por isso o app separa rua e número, busca os dois e fica na rua digitada.
+
+## Tempo das rotas (`src/core/rotas.ts`)
+- A tabela sozinha erra. `/api/rotas` consulta a Olho Vivo no embarque e na descida e usa o ônibus que está vindo e o
+  tempo que ele leva até lá (ou a mediana dos outros da linha). É assim que o trânsito de agora entra na conta.
+- Sem previsão da SPTrans, vale a tabela, como "Horário previsto (estimado)". Metrô e trem não têm ao vivo.
+- A tabela deixa o metrô lento demais (L3 a 24 km/h). `VELOCIDADE` corrige L1, L2 e L3; as outras linhas seguem a tabela.
+  A L8 (15 km/h) e a L7 também parecem lentas, mas falta fonte para corrigir.
+- O Transitous responde 429 a várias buscas de rota ao mesmo tempo: em testes, uma de cada vez.
 
 ## Decisões
 - Sem banco e sem login. Vercel em `gru1`.

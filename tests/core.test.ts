@@ -29,31 +29,34 @@ describe("geo", () => {
 });
 
 describe("transitous", () => {
-  it("só mostra pontos de ônibus da SPTrans, do mais perto ao mais longe", () => {
+  it("mostra pontos de ônibus e estações da SPTrans, do mais perto ao mais longe", () => {
     const r = pontosPerto([
       lugar("Longe", { stopId: "br-sao-paulo_2", modes: ["BUS"], lat: -23.553 }),
       lugar("Perto", { stopId: "br-sao-paulo_1", modes: ["BUS"], description: "X Ref.: Praça" }),
       lugar("Metrô", { stopId: "br-sao-paulo_3", modes: ["SUBWAY"] }),
       lugar("Rodoviário", { stopId: "br-flixbus_4", modes: ["BUS"] }),
     ], se);
-    expect(r.map((p) => p.nome)).toEqual(["Perto", "Longe"]);
+    expect(r.map((p) => [p.nome, p.modo])).toEqual([["Perto", undefined], ["Metrô", "metro"], ["Longe", undefined]]);
     expect(r[0]!.referencia).toBe("Praça");
   });
-  it("descarta partidas canceladas, passadas e de metrô", () => {
+  it("descarta partidas canceladas e passadas, e marca o metrô", () => {
     const s = (min: number, extra = {}): TStopTime => ({
       place: lugar("P", { departure: new Date(Date.UTC(2026, 11, 28, 11, min)).toISOString() }),
       mode: "BUS", headsign: "Lapa", routeShortName: "8000-10", tripId: "t", ...extra,
     });
     const r = chegadasPrevistas([s(9), s(5), s(-3), s(6, { cancelled: true }), s(7, { mode: "SUBWAY" })], new Date("2026-12-28T11:00:00Z"));
-    expect(r.map((c) => c.minutos)).toEqual([5, 9]);
+    expect(r.map((c) => [c.minutos, c.modo])).toEqual([[5, undefined], [7, "metro"], [9, undefined]]);
   });
-  it("monta rota só de ônibus, com trocas e caminhada", () => {
+  it("monta rota de ônibus, metrô e trem, com trocas e caminhada, e descarta o resto", () => {
     const it = (legs: TLeg[]) => ({ startTime: "a", endTime: "b", duration: 1500, transfers: 0, legs });
     const r = paraRotas([
       it([trecho("WALK", { distance: 200.4 }), trecho("BUS", { routeShortName: "8000-10" }), trecho("WALK", { distance: 50 }), trecho("BUS")]),
-      it([trecho("SUBWAY")]),
+      it([trecho("SUBWAY", { routeShortName: "METRÔ L3" }), trecho("REGIONAL_RAIL")]),
+      it([trecho("COACH")]),
     ]);
-    expect(r).toHaveLength(1);
+    expect(r).toHaveLength(2);
+    expect(r[1]!.trechos.map((t) => [t.tipo, t.modo])).toEqual([["trilho", "metro"], ["trilho", "trem"]]);
+    expect(r[1]!.trocas).toBe(1);
     expect(r[0]).toMatchObject({ minutos: 25, trocas: 1, metrosAPe: 250 });
     expect(r[0]!.trechos[0]).toMatchObject({ tipo: "a-pe", de: "Origem", para: "Destino" });
   });

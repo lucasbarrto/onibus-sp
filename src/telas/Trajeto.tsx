@@ -2,10 +2,10 @@ import { IconBookmark, IconBus, IconCheck, IconPlus } from "@tabler/icons-react"
 import { useMemo, useState } from "react";
 import { agruparChegadas, corDaPlaca, decodificar, minutosAPe, nomeLegivel, numeroCurto, onibusNoMapa, quadroDosOnibus, tempoCurto, textoDistancia } from "../core/apresentar";
 import { distancia } from "../core/geo";
-import { outro, separarChegadas, type Caminho, type Sentido, type Trajeto } from "../core/trajetos";
-import type { Coord } from "../core/tipos";
+import { etapasCom, outro, separarChegadas, type Caminho, type Sentido, type Trajeto } from "../core/trajetos";
+import type { Coord, LinhaServe } from "../core/tipos";
 import type { Etapa } from "../core/viagem";
-import { irPara } from "../dados";
+import { coordTexto, irPara, useDados } from "../dados";
 import { useChegadas } from "../passagens";
 import { Aviso, Esperando, Fontes, LinhaChegada, LinhaPassou, Mapa, Placa, Voltar } from "../partes/comuns";
 import type { ControleTrajetos } from "../trajetos";
@@ -36,7 +36,7 @@ export function SalvarTrajeto({ caminho, c, escolherOutro }: { caminho: Caminho;
     return <div className="salvar" role="status"><p><IconCheck size={19} aria-hidden /> <strong>{salvo.nome}, {TEXTO[salvo.sentido].toLowerCase()}</strong> está na tela inicial.</p>
       {falta && <button className="botao ambar cheio" onClick={() => escolherOutro(salvo, outro(salvo.sentido))}>Escolher a rota {salvo.sentido === "ida" ? "de volta" : "de ida"}</button>}</div>;
   }
-  if (!aberto) return <button className="botao claro cheio" onClick={() => setAberto(true)}><IconBookmark size={20} aria-hidden />Salvar este trajeto</button>;
+  if (!aberto) return <button className="botao claro cheio" onClick={() => setAberto(true)}><IconBookmark size={20} aria-hidden />Salvar este trajeto pelo ponto</button>;
   const nomes = [...new Set([...c.lista.map((t) => t.nome), "Trabalho", "Faculdade"])].slice(0, 5);
   const salvar = () => {
     if (!nome.trim()) return setErro("Dê um nome ao trajeto.");
@@ -60,7 +60,12 @@ export function TelaTrajeto({ trajeto, sentido, eu, c, iniciar, escolher }: {
 }) {
   const caminho = trajeto?.[sentido], etapa = caminho?.etapas[0], ponto = etapa?.pontos[0];
   const r = useChegadas(ponto);
-  const { minha, outras } = useMemo(() => separarChegadas(r.chegadas ?? [], etapa?.linha ?? ""), [r.chegadas, etapa]);
+  const fim = etapa?.pontos.at(-1);
+  // O trajeto é do ponto, não de uma linha: vale qualquer uma que também pare perto da descida.
+  const s = useDados<{ linhas: LinhaServe[] }>(ponto && fim ? `servem?ponto=${ponto.id}&para=${coordTexto(fim)}` : null);
+  const linhas = s.dados?.linhas;
+  const [entrando, setEntrando] = useState(false);
+  const { servem: minha, outras } = useMemo(() => separarChegadas(r.chegadas ?? [], etapa?.linha ?? "", linhas), [r.chegadas, etapa, linhas]);
   const meus = agruparChegadas(minha), demais = agruparChegadas(outras);
   const cor = corDaPlaca(etapa?.cor);
   const veiculos = useMemo(() => onibusNoMapa(minha).map((o) => ({ ...o, tempo: tempoCurto(o.minutos) })), [minha]);
@@ -70,6 +75,10 @@ export function TelaTrajeto({ trajeto, sentido, eu, c, iniciar, escolher }: {
   const chegou = !!r.dados;
   const quadro = useMemo(() => (ponto ? quadroDosOnibus(ponto, onibusNoMapa(minha)) : undefined), [ponto, chegou]);
   if (!trajeto || !caminho || !etapa || !ponto) return <main className="tela rola"><section className="corpo vazio"><h1>Trajeto não encontrado</h1><Aviso texto="Ele pode ter sido apagado."><a className="botao ambar" href="#/perto">Voltar ao início</a></Aviso></section></main>;
+  const salva = { linha: etapa.linha, destino: etapa.destino, sentido: 1 as const, cor: etapa.cor, pontos: etapa.pontos, desenho: etapa.desenho };
+  const deOnibus = (linhas ?? []).filter((l) => !l.modo);
+  const opcoes: LinhaServe[] = deOnibus.some((l) => l.linha === etapa.linha) ? deOnibus : [salva, ...deOnibus];
+  const entrar = (l?: LinhaServe) => { iniciar(etapasCom(caminho, l)); irPara("viagem"); };
   const d = eu ? distancia(eu, ponto) : null, descida = etapa.pontos.at(-1)!;
   return (
     <main className="tela com-mapa">
@@ -77,16 +86,18 @@ export function TelaTrajeto({ trajeto, sentido, eu, c, iniciar, escolher }: {
       <section className="folha">
         <div className="fichas dupla sentido" role="group" aria-label={trajeto.nome}>{(["ida", "volta"] as const).map((s) => <button key={s} aria-pressed={s === sentido} onClick={() => (trajeto[s] ? irPara(`trajeto/${trajeto.id}/${s}`, true) : escolher(trajeto, s))}>{trajeto[s] ? "" : "+ "}{TEXTO[s]}</button>)}</div>
         <p className="sub">{trajeto.nome}, {sentido === "ida" ? "indo" : "voltando"}</p>
-        <h1>Pegue em {ponto.nome}</h1>
+        <h1>{etapa.modo ? "Embarque" : "Pegue"} em {ponto.nome}</h1>
         <p className="sub">{d === null ? ponto.referencia ?? "" : d < 1500 ? `A ${minutosAPe(d)} min a pé, ${textoDistancia(d)}` : `A ${textoDistancia(d)} de você`}</p>
+        <h2>{etapa.modo ? "Próximos" : "Qualquer um destes serve"}</h2>
         {r.carregando && <Esperando n={1} />}
         {r.erro && !r.dados && <Aviso texto={r.erro} repetir={r.repetir} />}
         {r.erro && r.dados && <p className="sub alerta">Sem atualização agora. Os tempos podem estar velhos.</p>}
-        <div className="lista meu-onibus">{r.passaram.filter((p) => p.linha === etapa.linha).map((p) => <LinhaPassou key={`passou${p.id}`} p={p} agora={r.agora} />)}{meus.map((g) => <LinhaChegada key={g.sentido} g={g} aoTocar={() => irPara(`linha/${g.linha}/s${g.sentido}`)} />)}</div>
+        <div className="lista meu-onibus">{r.passaram.filter((p) => p.linha === etapa.linha || linhas?.some((l) => l.linha === p.linha && l.sentido === p.sentido)).map((p) => <LinhaPassou key={`passou${p.id}`} p={p} agora={r.agora} />)}{meus.map((g) => <LinhaChegada key={`${g.linha}${g.sentido}`} g={g} aoTocar={() => irPara(`linha/${g.linha}/s${g.sentido}`)} />)}</div>
         {r.dados && !meus.length && <div className="item"><Placa linha={etapa.linha} cor={cor} /><span className="meio"><strong>{nomeLegivel(etapa.destino)}</strong><span className="sub">Nenhum previsto nas próximas horas</span></span></div>}
-        <button className="botao ambar cheio entrei" onClick={() => { iniciar(caminho.etapas); irPara("viagem"); }}><IconBus size={21} aria-hidden />Entrei no {numeroCurto(etapa.linha)}</button>
-        <p className="sub">Descer em {descida.nome}, {etapa.pontos.length - 1 === 1 ? "no próximo ponto" : `depois de ${etapa.pontos.length - 1} pontos`}.{caminho.etapas.slice(1).map((e) => ` Depois, pegar o ${numeroCurto(e.linha)} em ${e.pontos[0]!.nome}.`)}</p>
-        {demais.length > 0 && <><h2>Outros ônibus neste ponto</h2><div className="lista">{demais.map((g) => <LinhaChegada key={`${g.linha}${g.sentido}`} g={g} aoTocar={() => irPara(`linha/${g.linha}/s${g.sentido}`)} />)}</div></>}
+        {!etapa.modo && !entrando && <button className="botao ambar cheio entrei" onClick={() => (opcoes.length > 1 ? setEntrando(true) : entrar(opcoes[0]))}><IconBus size={21} aria-hidden />{opcoes.length > 1 ? "Entrei no ônibus" : `Entrei no ${numeroCurto(etapa.linha)}`}</button>}
+        {entrando && <div className="salvar entrei"><strong>Em qual você entrou?</strong><div className="fichas">{opcoes.map((l) => <button key={`${l.linha}${l.sentido}`} onClick={() => entrar(l)} aria-label={`Entrei no ${numeroCurto(l.linha)}`}><Placa linha={l.linha} cor={l.cor} /></button>)}</div><button className="botao claro" onClick={() => setEntrando(false)}>Cancelar</button></div>}
+        <p className="sub">Descer em {descida.nome} ou perto dali.{caminho.etapas.slice(1).map((e) => ` Depois, pegar o ${numeroCurto(e.linha)} em ${e.pontos[0]!.nome}.`)}</p>
+        {demais.length > 0 && <><h2>{etapa.modo ? "Outros nesta estação" : "Outros ônibus neste ponto"}</h2><div className="lista">{demais.map((g) => <LinhaChegada key={`${g.linha}${g.sentido}`} g={g} aoTocar={() => irPara(`linha/${g.linha}/s${g.sentido}`)} />)}</div></>}
         <div className="acoes-trajeto">
           <button className="botao claro" onClick={() => escolher(trajeto, sentido)}>Trocar a rota</button>
           <button className="botao claro" onClick={() => { if (confirm(`Apagar o trajeto ${trajeto.nome}, ida e volta?`)) { c.apagar(trajeto.id); irPara("perto", true); } }}>Apagar</button>

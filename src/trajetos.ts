@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { lerTrajetos, salvarCaminho, type Caminho, type Sentido, type Trajeto } from "./core/trajetos";
+import { lerLugares, lerTrajetos, salvarCaminho, type Caminho, type MeusLugares, type NomeLugar, type Sentido, type Trajeto } from "./core/trajetos";
+import type { Lugar } from "./core/tipos";
 
 const CHAVE = "trajetos";
 /** Trajetos da pessoa, guardados só neste aparelho. */
@@ -19,3 +20,18 @@ export function useTrajetos() {
   };
 }
 export type ControleTrajetos = ReturnType<typeof useTrajetos>;
+
+const CHAVE_LUGARES = "meus-lugares";
+/** Endereços de casa e trabalho, guardados só neste aparelho. */
+export function useLugares() {
+  const [lugares, setLugares] = useState<MeusLugares>(() => { try { return lerLugares(localStorage.getItem(CHAVE_LUGARES)); } catch { return {}; } });
+  const salvar = (nome: NomeLugar, l: Lugar | null) => {
+    const novos = { ...lugares };
+    if (l) novos[nome] = l; else delete novos[nome];
+    try { localStorage.setItem(CHAVE_LUGARES, JSON.stringify(novos)); } catch { return false; }
+    setLugares(novos);
+    return true;
+  };
+  return { lugares, salvar };
+}
+export type ControleLugares = ReturnType<typeof useLugares>;

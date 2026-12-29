@@ -1,6 +1,6 @@
 # Ônibus SP
 
-App web, em construção, para andar de ônibus em São Paulo: pontos próximos, rotas só de ônibus, linhas e ônibus ao vivo. Projeto pessoal, sem fins comerciais.
+App web, em construção, para andar de ônibus, metrô e trem em São Paulo: pontos e estações próximos, rotas, linhas e ônibus ao vivo. Projeto pessoal, sem fins comerciais.
 
 ## Rodar
 ```
