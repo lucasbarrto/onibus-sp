@@ -4,7 +4,8 @@ import { caixa, dentroDeSP, distancia } from "../src/core/geo";
 import { buscarLinhas } from "../src/core/linhas";
 import { acharCodigoLinha, chegadasAoVivo, juntarChegadas, minutosEntre } from "../src/core/olhovivo";
 import { agruparChegadas } from "../src/core/apresentar";
-import { arrumarNome, chegadasPrevistas, codigoSptrans, paraItinerario, paraLugares, paraRotas, pontosPerto, type TLeg, type TStopTime } from "../src/core/transitous";
+import { arrumarNome, chegadasPrevistas, codigoSptrans, paraItinerario, paraLugares, paraPonto, paraRotas, pontosPerto, type TLeg, type TStopTime } from "../src/core/transitous";
+import { comNomes } from "../src/core/trajetos";
 // @ts-expect-error script .mjs sem tipos
 import { extremos } from "../tools/extremos.mjs";
 
@@ -38,6 +39,16 @@ describe("transitous", () => {
     ], se);
     expect(r.map((p) => [p.nome, p.modo])).toEqual([["Perto", undefined], ["Metrô", "metro"], ["Longe", undefined]]);
     expect(r[0]!.referencia).toBe("Praça");
+  });
+  it("mostra rua e número no lugar do nome da parada, e mantém terminal e estação", () => {
+    const nome = (name: string, description?: string, modes = ["BUS"]) => paraPonto(lugar(name, { stopId: "br-sao-paulo_1", modes, description })).nome;
+    expect(nome("Rita F. Silva B/C", "R. Olivia Guedes Penteado, 1175 Ref.: R Rita Ferreira Da Silva")).toBe("R. Olivia Guedes Penteado, 1175");
+    expect(nome("Parada 2 - Mac/USP", "Av. Pedro Alvares Cabral, 1475 Ref.: Mac-USP")).toBe("Av. Pedro Alvares Cabral, 1475");
+    expect(nome("Parada 1 - Faria Lima B/C", "Av. Eusébio Matoso Ref.: Cruzamento")).toBe("Av. Eusébio Matoso");
+    expect(nome("R. Mendel, 169", "Ref.: Rua Dos Inocentes")).toBe("R. Mendel, 169");
+    expect(nome("R. S. Canuto", "Ref.: Rua Domingos")).toBe("R. S. Canuto");
+    expect(nome("Terminal Mercado", "Av. Do Estado, 100 Ref.: X")).toBe("Terminal Mercado");
+    expect(nome("Conceição", "Av. Eng. Armando, 10", ["SUBWAY"])).toBe("Conceição");
   });
   it("descarta partidas canceladas e passadas, e marca o metrô", () => {
     const s = (min: number, extra = {}): TStopTime => ({
@@ -141,4 +152,11 @@ describe("catálogo de linhas", () => {
     expect(extremos([["a", "b"], ["b", "a"]])).toBeNull();
     expect(extremos([["a", "b"], ["c", "d"]])).toBeNull();
   });
+});
+
+it("troca o nome dos pontos já salvos sem mexer no resto", () => {
+  const salvo = [{ id: "casa", nome: "Casa", pontos: [{ id: "br-sao-paulo_1", nome: "Rita F. Silva B/C", lat: 1, lon: 2 }, { id: "br-sao-paulo_2", nome: "Outro", lat: 1, lon: 2 }] }];
+  const r = comNomes(salvo, new Map([["br-sao-paulo_1", "R. Olivia Guedes Penteado, 1175"]]));
+  expect(r[0]!.nome).toBe("Casa");
+  expect(r[0]!.pontos.map((p) => p.nome)).toEqual(["R. Olivia Guedes Penteado, 1175", "Outro"]);
 });

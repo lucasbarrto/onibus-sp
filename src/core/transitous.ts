@@ -39,10 +39,17 @@ export const trilhoDe = (modos: string[] = []): Trilho | undefined => modos.map(
 /** A fonte escreve "áGua" e "éDen": conserta a primeira letra acentuada. */
 export const arrumarNome = (s: string) => s.replace(/(^|[^\p{L}])([à-ÿ])(\p{Lu})(?=\p{Ll}|$)/gu, (_, a: string, b: string, c: string) => a + b.toUpperCase() + c.toLowerCase());
 
-/** Estação vem como "Corinthians-itaquera": põe a maiúscula depois do hífen. */
+const RUA = /^(R|Rua|Av|Al|Estr|Pça|Lgo|Tv|Trav|Tr|Rod|Viad|Vd|Túnel|Via|Ac|Pte|Lad)(\.|\s)/, NUMERO = /,\s*[1-9]\d*/;
+const ESTACAO = /^(term|esta[cç][aã]o|est\.|metr[oô])/i;
+/**
+ * Rua e número no lugar do nome da parada: "Rita F. Silva B/C" vira "R. Olivia Guedes Penteado, 1175", que está na descrição.
+ * Terminal e estação ficam com o nome. Estação vem como "Corinthians-itaquera": põe a maiúscula depois do hífen.
+ */
 const nomeDoPonto = (p: TPlace) => {
   const n = arrumarNome(p.name.replace(/, 0$/, ""));
-  return trilhoDe(p.modes) ? n.replace(/-(\p{Ll})/gu, (m) => m.toUpperCase()) : n;
+  if (trilhoDe(p.modes)) return n.replace(/-(\p{Ll})/gu, (m) => m.toUpperCase());
+  const rua = arrumarNome((p.description ?? "").split("Ref.:")[0]!.trim().replace(/, 0$/, ""));
+  return !NUMERO.test(n) && !ESTACAO.test(n) && RUA.test(rua) && (NUMERO.test(rua) || !RUA.test(n)) ? rua : n;
 };
 
 export function paraPonto(p: TPlace): Ponto {

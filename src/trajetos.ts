@@ -1,6 +1,7 @@
-import { useState } from "react";
-import { lerLugares, lerTrajetos, salvarCaminho, salvarLugar, type Caminho, type MeuLugar, type Sentido, type Trajeto } from "./core/trajetos";
-import type { Lugar, Ponto } from "./core/tipos";
+import { useEffect, useState } from "react";
+import { comNomes, lerLugares, lerTrajetos, salvarCaminho, salvarLugar, type Caminho, type MeuLugar, type Sentido, type Trajeto } from "./core/trajetos";
+import type { Lugar, Ponto, PontoPerto } from "./core/tipos";
+import { coordTexto } from "./dados";
 
 const CHAVE = "trajetos";
 /** Trajetos da pessoa, guardados só neste aparelho. */
@@ -17,6 +18,7 @@ export function useTrajetos() {
     lista, sugestao, setSugestao,
     salvar: (nome: string, sentido: Sentido, c: Caminho) => gravar(salvarCaminho(lista, nome, sentido, c)),
     apagar: (id: string) => gravar(lista.filter((t) => t.id !== id)),
+    renomear: (nomes: Map<string, string>) => gravar(comNomes(lerTrajetos(localStorage.getItem(CHAVE)), nomes)),
   };
 }
 export type ControleTrajetos = ReturnType<typeof useTrajetos>;
@@ -32,6 +34,7 @@ export function useLugares() {
   };
   return {
     lista,
+    renomear: (nomes: Map<string, string>) => gravar(comNomes(lerLugares(localStorage.getItem(CHAVE_LUGARES)), nomes)),
     /** Devolve o que deu errado, ou "" se salvou. */
     salvar: (nome: string, lugar: Lugar, id?: string, pontos?: Ponto[]) => {
       const nova = salvarLugar(lista, nome, lugar, id, pontos);
@@ -42,3 +45,23 @@ export function useLugares() {
   };
 }
 export type ControleLugares = ReturnType<typeof useLugares>;
+
+/** Uma vez por aparelho: o que foi salvo com o nome da parada passa a mostrar rua e número. Sem rede, tenta na próxima abertura. */
+export function useNomesNovos(trajetos: ControleTrajetos, lugares: ControleLugares) {
+  useEffect(() => {
+    try { if (localStorage.getItem("nomes") === "rua") return; } catch { return; }
+    const salvos = [...trajetos.lista.flatMap((t) => [t.ida, t.volta]).flatMap((c) => c?.etapas ?? []).filter((e) => !e.modo).flatMap((e) => [e.pontos[0]!, e.pontos.at(-1)!]), ...lugares.lista.flatMap((l) => l.pontos ?? [])];
+    const pontos = [...new Map(salvos.map((p) => [p.id, p])).values()], nomes = new Map<string, string>();
+    void (async () => {
+      try {
+        for (const p of pontos) {
+          if (nomes.has(p.id)) continue;
+          const r = await fetch(`/api/pontos?perto=${coordTexto(p)}`, { cache: "no-store" });
+          if (!r.ok) return;
+          for (const x of ((await r.json()) as { pontos: PontoPerto[] }).pontos) nomes.set(x.id, x.nome);
+        }
+        if (!nomes.size || (trajetos.renomear(nomes) && lugares.renomear(nomes))) localStorage.setItem("nomes", "rua");
+      } catch { /* sem rede ou sem armazenamento */ }
+    })();
+  }, []);
+}

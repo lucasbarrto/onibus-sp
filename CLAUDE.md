@@ -40,6 +40,10 @@ Uso no celular, instalado na tela inicial. Visual moderno, bonito e fácil de en
 - **Conferido com dados reais:** o código do ponto é o mesmo nas duas fontes; o sentido GTFS 0/1 é 1/2 na Olho Vivo;
   `hr` e `t` usam o mesmo fuso; `sl` 1 vai para `lt0` e `sl` 2 vai para `lt1`.
 
+- **Nome do ponto** (o Lucas pediu em 29/12/2026): o app mostra rua e número, nunca o nome da parada ("Rita F. Silva B/C", "MAC/USP"). O endereço vem da descrição
+  do ponto (`nomeDoPonto`, em `src/core/transitous.ts`). Terminal e estação ficam com o nome. Medido em 21.250 pontos: 90% têm rua e número no nome e 4% só na descrição; o resto é terminal ou só a rua, sem número.
+  `useNomesNovos` corrige uma vez o que já estava salvo no aparelho.
+- **Ir para** abre com a lista fechada; só `#/ir/buscar` (barra da tela Perto) já abre a lista.
 - **IBGE, CNEFE 2022** (número das casas, só a capital): `api/_dados/ruas.txt`, feito por `tools/gerar-ruas.py` a partir de
   `3550308_SAO_PAULO.zip` (ftp.ibge.gov.br, 177 MB, fora do Git). Busca em `src/core/ruas.ts`; o arquivo só vai para o servidor.
   Conferido com o OpenStreetMap em 19 endereços: 37 m de diferença na mediana.

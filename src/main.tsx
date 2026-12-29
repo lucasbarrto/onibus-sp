@@ -8,7 +8,7 @@ import { IrPara, type Viagem } from "./telas/IrPara";
 import { DetalheLinha, Linhas } from "./telas/Linhas";
 import { Perto } from "./telas/Perto";
 import { TelaTrajeto } from "./telas/Trajeto";
-import { useLugares, useTrajetos } from "./trajetos";
+import { useLugares, useNomesNovos, useTrajetos } from "./trajetos";
 import { TelaLugar } from "./telas/Lugares";
 import { outro, type Sentido, type Trajeto } from "./core/trajetos";
 import { BarraViagem, TelaViagem } from "./telas/Viagem";
@@ -24,6 +24,7 @@ function App() {
   const comBarra = !!controle.viagem && tela !== "viagem";
   const trajetos = useTrajetos();
   const lugares = useLugares();
+  useNomesNovos(trajetos, lugares);
   /** Abre as rotas já preenchidas, a partir de um atalho. */
   const verRotas = (v: Viagem) => { if (v.de === "eu" && !local.coord) pedir(); trajetos.setSugestao(null); setViagem({ modo: viagem.modo, ...v }); irPara("ir"); };
   /** Abre a busca de rota já preenchida: a mesma do sentido, ou a contrária invertida. */
