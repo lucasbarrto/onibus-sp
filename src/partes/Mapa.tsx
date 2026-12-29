@@ -83,7 +83,7 @@ export default function Mapa({ centro, zoom = 15.5, enquadrar, eu, destino, pont
     mapa.current = m;
     m.touchZoomRotate.disableRotation();
     m.once("style.load", () => {
-      for (const [camada, tipo, cor] of [["background", "background-color", "#e6ebe8"], ["park", "fill-color", "#cfe0d2"], ["landcover_wood", "fill-color", "#cfe0d2"], ["landuse_residential", "fill-color", "#e6ebe8"], ["water", "fill-color", "#b9d0d8"], ["highway_minor", "line-color", "#ffffff"]] as const)
+      for (const [camada, tipo, cor] of [["background", "background-color", "#ebe7f2"], ["park", "fill-color", "#d2e3d4"], ["landcover_wood", "fill-color", "#d2e3d4"], ["landuse_residential", "fill-color", "#ebe7f2"], ["water", "fill-color", "#c3cdea"], ["highway_minor", "line-color", "#ffffff"]] as const)
         if (m.getLayer(camada)) m.setPaintProperty(camada, tipo, cor);
       m.addSource("tracos", { type: "geojson", data: colecao([]) });
       m.addSource("pontos", { type: "geojson", data: colecao([]) });
@@ -93,7 +93,7 @@ export default function Mapa({ centro, zoom = 15.5, enquadrar, eu, destino, pont
       m.addLayer({ id: "traco-a-pe", type: "line", source: "tracos", filter: ["get", "aPe"], layout: redondo, paint: { "line-color": ["get", "cor"], "line-width": 4, "line-dasharray": [0.1, 1.9] } });
       m.addLayer({
         id: "pontos", type: "circle", source: "pontos", layout: { "circle-sort-key": ["case", ["get", "ativo"], 1, 0] },
-        paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 12.5, ["case", ["get", "ativo"], 9, ["get", "pequeno"], 3.5, 2], 15, ["case", ["get", "ativo"], 9, ["get", "pequeno"], 3.5, 6]], "circle-color": "#fff", "circle-stroke-color": "#17222b", "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 12.5, ["case", ["get", "ativo"], 4, ["get", "pequeno"], 1.5, 1], 15, ["case", ["get", "ativo"], 4, ["get", "pequeno"], 1.5, 3]] },
+        paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 12.5, ["case", ["get", "ativo"], 9, ["get", "pequeno"], 3.5, 2], 15, ["case", ["get", "ativo"], 9, ["get", "pequeno"], 3.5, 6]], "circle-color": "#fff", "circle-stroke-color": "#4b2a8c", "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 12.5, ["case", ["get", "ativo"], 4, ["get", "pequeno"], 1.5, 1], 15, ["case", ["get", "ativo"], 4, ["get", "pequeno"], 1.5, 3]] },
       });
       setPronto(true);
     });
