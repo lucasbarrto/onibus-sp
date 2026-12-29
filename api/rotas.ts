@@ -1,7 +1,9 @@
 import { chegadasAoVivo, type OVPrevisao } from "../src/core/olhovivo.js";
+import { espalhar, maisPerto } from "../src/core/entradas.js";
 import { ajustarRota, andarDeVerdade, caminhada, doTipo, organizarRotas, pontosParaConsultar, sairDoPonto, type AoVivoPorPonto } from "../src/core/rotas.js";
 import { codigoSptrans, paraRotas, type TItinerary, type TPlace } from "../src/core/transitous.js";
-import type { Coord, Modo, Rota } from "../src/core/tipos.js";
+import type { Coord, Entrada, Modo, Rota } from "../src/core/tipos.js";
+import { areasDeSP } from "./_lib/areas.js";
 import { ErroHttp, lerCoord, lerTexto, PONTO, rota } from "./_lib/http.js";
 import { olhoVivo, temToken } from "./_lib/olhovivo.js";
 import { transitous } from "./_lib/transitous.js";
@@ -33,6 +35,14 @@ const ESPERA_MAXIMA = 90 * 60000;
 /** Tempo total, em ms, para as buscas que só acrescentam opções. */
 const BUSCAS_EXTRAS = 4000;
 
+/** Mais tempo quando há entradas para comparar: são até 2 buscas a mais antes das extras. */
+const BUSCAS_ENTRADAS = 6000;
+
+/** Entradas do lugar grande. Lugar que saiu do cadastro fica sem entradas e vale a coordenada. */
+function lerEntradas(id: string | null): Entrada[] {
+  return id ? areasDeSP().find((a) => a.id === lerTexto(id, /^[wr]\d{1,12}$/, "lugar"))?.entradas ?? [] : [];
+}
+
 /** Pontos que a pessoa usa na origem: até 3, como `código@lat,lon` separados por `;`. */
 function lerPontos(v: string | null): (Coord & { id: string })[] {
   const partes = v ? v.split(";") : [];
@@ -40,14 +50,19 @@ function lerPontos(v: string | null): (Coord & { id: string })[] {
   return partes.map((p) => { const [id = "", c = ""] = p.split("@", 2); return { id: lerTexto(id, PONTO, "ponto"), ...lerCoord(c) }; });
 }
 
-/** Rotas de ônibus, metrô, trem e caminhada. `quando` é opcional (ISO 8601); `modo` escolhe só ônibus, com metrô ou com trem; `pontos` prende a saída. */
+/** Rotas de ônibus, metrô, trem e caminhada. `quando` é opcional (ISO 8601); `modo` escolhe só ônibus, com metrô ou com trem; `pontos` prende a saída; `area` e `areaDe` são lugares grandes, com a melhor entrada escolhida aqui ou em `entrada`. */
 export const GET = rota(30, async (q) => {
-  const de = lerCoord(q.get("de"));
-  const para = lerCoord(q.get("para"));
+  let de = lerCoord(q.get("de")), para = lerCoord(q.get("para"));
   const quando = q.get("quando");
   if (quando && (quando.length > 30 || Number.isNaN(Date.parse(quando)))) throw new ErroHttp(400, "Horário inválido.");
   const pontos = lerPontos(q.get("pontos"));
   const modo = lerTexto(q.get("modo") || "todos", /^(todos|onibus|metro|trem)$/, "tipo").replace("todos", "") as Modo;
+  const entradasPara = lerEntradas(q.get("area")), entradasDe = pontos.length ? [] : lerEntradas(q.get("areaDe"));
+  // Compara as entradas do destino; se só a origem é um lugar grande, as dela.
+  const chega = entradasPara.length > 0, entradas = chega ? entradasPara : entradasDe;
+  if (chega && entradasDe.length) de = maisPerto(entradasDe, para)!;
+  const n = q.get("entrada"), fixa = n === null ? undefined : entradas[Number(lerTexto(n, /^\d{1,2}$/, "entrada"))];
+  if (fixa) { if (chega) para = fixa; else de = fixa; }
   const ler = (lista: TItinerary[]) => doTipo(paraRotas(lista), modo);
   const buscar = (extra: Record<string, string> = {}) => transitous<{ from?: TPlace; itineraries: TItinerary[]; direct: TItinerary[] }>("v5/plan", {
     fromPlace: `${de.lat},${de.lon}`, toPlace: `${para.lat},${para.lon}`, numItineraries: "10",
@@ -60,7 +75,7 @@ export const GET = rota(30, async (q) => {
   // e as de até 1 troca andando pouco nela. Uma busca por vez.
   const inicio = Date.now();
   const completar = async (rotas: Rota[], mais: (extra: Record<string, string>) => Promise<Rota[]>) => {
-    const saida = [...rotas], limite = rotas.length ? inicio + BUSCAS_EXTRAS : Infinity;
+    const saida = [...rotas], limite = rotas.length ? inicio + (entradas.length > 1 && !fixa ? BUSCAS_ENTRADAS : BUSCAS_EXTRAS) : Infinity;
     for (const [extra, acerto] of [[{ maxTransfers: "1" }, (x: Rota) => x], [{ maxTransfers: "1", transferTimeFactor: "2" }, andarDeVerdade]] as const) {
       const resta = limite - Date.now();
       if (resta < 300) break; // a fonte está lenta: mostra o que já tem
@@ -71,6 +86,29 @@ export const GET = rota(30, async (q) => {
     }
     return saida;
   };
+  /** Busca até 3 entradas espalhadas e as mais perto de onde as melhores rotas param; as buscas extras vão para a melhor. */
+  let escolhida = fixa ?? (entradas.length === 1 ? entradas[0] : undefined);
+  const pelasEntradas = async (daqui: (extra?: Record<string, string>) => Promise<Rota[]>) => {
+    if (!entradas.length) return completar(await daqui(), daqui);
+    const por = async (e: Entrada, extra: Record<string, string> = {}) =>
+      (await daqui({ [chega ? "toPlace" : "fromPlace"]: `${e.lat},${e.lon}`, ...extra })).map((r): Rota => ({ ...r, entrada: e }));
+    const rotas: Rota[] = [], feitas = new Set<Entrada>();
+    const tentar = async (e: Entrada | undefined) => {
+      if (!e || feitas.has(e) || (rotas.length && Date.now() > inicio + BUSCAS_EXTRAS)) return;
+      feitas.add(e);
+      rotas.push(...await por(e).catch((erro) => { if (feitas.size === 1) throw erro; return []; }));
+    };
+    for (const e of escolhida ? [escolhida] : espalhar(entradas, chega ? de : para, 3)) await tentar(e);
+    const doPonto = (r: Rota) => {
+      const anda = r.trechos.filter((t) => t.pontos?.length), ponto = chega ? anda.at(-1)?.pontos?.at(-1) : anda[0]?.pontos?.[0];
+      return ponto && maisPerto(entradas, ponto);
+    };
+    if (!escolhida) for (const r of organizarRotas(rotas).slice(0, 2)) await tentar(doPonto(r));
+    const melhor = organizarRotas(rotas)[0];
+    if (melhor && !escolhida) escolhida = doPonto(melhor) ?? melhor.entrada;
+    const e = escolhida ?? entradas[0]!;
+    return completar(rotas, (extra) => por(e, extra));
+  };
   let rotas: Rota[] = [], aPe: Rota | null = null;
   for (const p of pontos) {
     const saida = quando ? Date.parse(quando) : Date.now(), time = new Date(saida + caminhada(de, p).minutos * 60000).toISOString();
@@ -79,16 +117,18 @@ export const GET = rota(30, async (q) => {
       return sairDoPonto(ler(r.itineraries), de, { ...p, nome: r.from?.name }).filter((x) => Date.parse(x.inicio) <= saida + ESPERA_MAXIMA);
     };
     // Ponto que saiu do cadastro dá erro na fonte: segue com os outros.
-    rotas.push(...await daqui().then((x) => completar(x, daqui), () => []));
+    rotas.push(...await pelasEntradas(daqui).catch(() => []));
   }
   const foraDoPonto = pontos.length > 0 && !rotas.length;
   if (!rotas.length) {
-    const r = await buscar();
-    rotas = await completar(ler(r.itineraries), async (extra) => ler((await buscar(extra)).itineraries));
-    aPe = paraRotas(r.direct)[0] ?? null;
+    rotas = await pelasEntradas(async (extra) => {
+      const r = await buscar(extra), direto = paraRotas(r.direct ?? [])[0];
+      if (direto && (!aPe || direto.minutos < aPe.minutos)) aPe = direto;
+      return ler(r.itineraries);
+    });
   }
   const agora = Date.now();
   // O ao vivo só vale para quem sai agora.
   const vivo = !quando || Math.abs(Date.parse(quando) - agora) < 10 * 60000 ? await consultarAoVivo(rotas, agora) : new Map();
-  return { rotas: organizarRotas(rotas.map((x) => ajustarRota(x, vivo, agora))), aPe, ...(foraDoPonto && rotas.length ? { foraDoPonto } : {}) };
+  return { rotas: organizarRotas(rotas.map((x) => ajustarRota(x, vivo, agora))), aPe, ...(entradas.length ? { entradas } : {}), ...(foraDoPonto && rotas.length ? { foraDoPonto } : {}) };
 });

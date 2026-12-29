@@ -18,7 +18,7 @@ export function lerEndereco(digitado: string): Endereco {
   // Com vírgula, o número vem logo depois dela. Sem vírgula, é o último número que não faz parte do nome ("25 de Março").
   const m = new RegExp(`^(.*?[^\\s,]), ${n}(.*)$`, "iu").exec(limpo) ?? new RegExp(`^(.*[^\\s,]) ${n}(?! de )(.*)$`, "iu").exec(limpo);
   const rua = (m?.[1] ?? "").replace(/[\s,]+n[º°o]?\.?$/iu, "");
-  const soTipo = TIPOS.has(semAcento(rua).replace(".", "").trim()); // "Rua 3": o número é o nome
+  const nua = semAcento(rua).replace(".", "").trim(), soTipo = TIPOS.has(nua) || /\b(portao|portaria)$/.test(nua); // "Rua 3" e "Portão 3": o número é o nome
   if (!m || soTipo || !/\p{L}{2}/u.test(rua)) return { texto: limpo, rua: limpo, numero: null, resto: "" };
   const resto = m[3]!.replace(/^[\s,-]+/, "");
   return { texto: [`${rua} ${m[2]}`, resto].filter(Boolean).join(", "), rua, numero: Number(m[2]), resto };

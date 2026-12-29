@@ -3,7 +3,7 @@
   "framework": "vite",
   "regions": ["gru1"],
   "git": { "deploymentEnabled": { "envio": false } },
-  "functions": { "api/lugares.ts": { "includeFiles": "api/_dados/**" } },
+  "functions": { "api/lugares.ts": { "includeFiles": "api/_dados/**" }, "api/rotas.ts": { "includeFiles": "api/_dados/entradas.txt" } },
   "headers": [
     {
       "source": "/(.*)",

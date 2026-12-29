@@ -1,8 +1,10 @@
 import { lerEndereco, ordenarEnderecos } from "../src/core/endereco.js";
 import { dentroDeSP } from "../src/core/geo.js";
+import { lugaresPeloNome, semEstacao } from "../src/core/lugares.js";
 import { semAcento } from "../src/core/linhas.js";
 import { acharNumero, chaveDaRua } from "../src/core/ruas.js";
 import type { TGeocode } from "../src/core/transitous.js";
+import { areasDeSP } from "./_lib/areas.js";
 import { lerTexto, rota } from "./_lib/http.js";
 import { ruasDeSP } from "./_lib/ruas.js";
 import { transitous } from "./_lib/transitous.js";
@@ -15,7 +17,11 @@ const cidade = (g: TGeocode) => semAcento(g.areas?.find((a) => a.adminLevel === 
 /** Busca de endereço ou lugar, dando preferência a São Paulo. Número na capital vem do cadastro do IBGE. */
 export const GET = rota(86400, async (q) => {
   const e = lerEndereco(lerTexto(q.get("q")?.trim() ?? null, /^.{3,120}$/u, "busca"));
-  if (e.numero === null) return { lugares: ordenarEnderecos(e, await buscar(e.texto)) };
+  if (e.numero === null) {
+    const estacao = semEstacao(e.texto);
+    const [lista, estacoes] = await Promise.all([buscar(e.texto), estacao ? buscar(estacao, "STOP").catch(() => []) : []]);
+    return { lugares: lugaresPeloNome(e.texto, [...estacoes, ...lista], areasDeSP()) };
+  }
   const buscas = await Promise.allSettled([buscar(e.texto), buscar(e.texto, "ADDRESS"), buscar(e.rua, "ADDRESS"), buscar(e.texto, "STOP")]);
   const mapa = buscas.flatMap((b) => (b.status === "fulfilled" ? b.value : []));
   const capital = acharNumero(ruasDeSP(), e.rua, e.numero, e.resto, mapa.flatMap((g) => g.street ?? (g.type === "ADDRESS" ? g.name.replace(/[\s,-]+$/, "") : [])));

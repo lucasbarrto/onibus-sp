@@ -141,11 +141,13 @@ export function sairDoPonto(rotas: Rota[], origem: Coord, ponto: Coord & { id: s
 export const doTipo = (rotas: Rota[], modo: Modo): Rota[] =>
   modo === "" ? rotas : rotas.filter((r) => (modo === "onibus" ? r.trechos.every((t) => t.tipo !== "trilho") : r.trechos.some((t) => t.modo === modo)));
 
+/** Entre as entradas de um lugar grande, andar 1 km a mais não compensa para ganhar 1 min: cada 2 min a pé contam 1 a mais. */
+const chegada = (r: Rota) => ms(r.fim) + (r.entrada ? (r.metrosAPe / 144) * MIN : 0);
 const embarque = (r: Rota) => r.trechos.find((t) => !anda(t))?.inicio ?? r.inicio;
 
 /** Quantos minutos uma troca a mais precisa poupar para valer a pena: cada uma é mais uma espera. Metrô e trem passam a toda hora: pesam a metade. */
 export const MIN_POR_TROCA = 10;
-const custo = (r: Rota) => ms(r.fim) + r.trechos.filter((t) => !anda(t)).slice(1).reduce((s, t) => s + (t.tipo === "trilho" ? MIN_POR_TROCA / 2 : MIN_POR_TROCA), 0) * MIN;
+const custo = (r: Rota) => chegada(r) + r.trechos.filter((t) => !anda(t)).slice(1).reduce((s, t) => s + (t.tipo === "trilho" ? MIN_POR_TROCA / 2 : MIN_POR_TROCA), 0) * MIN;
 
 const conduz = (r: Rota) => r.trechos.filter((t) => !anda(t));
 /** O ônibus de `o` também passa no embarque e na descida de `t`, até 1 h depois. */
@@ -183,7 +185,7 @@ export function organizarRotas(rotas: Rota[], limite = 6): Rota[] {
     grupos.set(k, [...(grupos.get(k) ?? []), r]);
   }
   const unicas = juntarLinhas([...grupos.values()].map((g): Rota => {
-    const [r, ...resto] = g.sort((a, b) => ms(a.fim) - ms(b.fim) || b.inicio.localeCompare(a.inicio) || a.metrosAPe - b.metrosAPe);
+    const [r, ...resto] = g.sort((a, b) => chegada(a) - chegada(b) || ms(a.fim) - ms(b.fim) || b.inicio.localeCompare(a.inicio) || a.metrosAPe - b.metrosAPe);
     const depois = [...new Set(resto.map(embarque))].filter((h) => ms(h) > ms(embarque(r!))).sort().slice(0, 3);
     return depois.length ? { ...r!, proximas: depois } : r!;
   }));
