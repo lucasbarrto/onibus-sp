@@ -39,7 +39,7 @@ function App() {
       : tela === "trajeto" ? <TelaTrajeto key={`${a}/${b}`} trajeto={trajetos.lista.find((t) => t.id === a)} sentido={b === "volta" ? "volta" : "ida"} eu={local.coord} c={trajetos} iniciar={controle.iniciar} escolher={escolher} />
       : tela === "lugar" ? <TelaLugar key={a} id={a} c={lugares} local={local} pedir={pedir} />
       : tela === "linha" && a ? <DetalheLinha key={`${a}/${b}`} id={a} pedido={b} iniciar={controle.iniciar} />
-      : aba === "ir" ? <IrPara local={local} pedir={pedir} viagem={viagem} setViagem={setViagem} aberta={a ? Number(a) : null} iniciar={controle.iniciar} trajetos={trajetos} escolher={escolher} lugares={lugares.lista} verRotas={verRotas} />
+      : aba === "ir" ? <IrPara local={local} pedir={pedir} viagem={viagem} setViagem={setViagem} aberta={a && a !== "buscar" ? Number(a) : null} buscar={a === "buscar"} iniciar={controle.iniciar} trajetos={trajetos} escolher={escolher} lugares={lugares.lista} verRotas={verRotas} />
       : aba === "linhas" ? <Linhas texto={busca} setTexto={setBusca} />
       : <Perto local={local} pedir={pedir} trajetos={trajetos.lista} escolher={escolher} />}
     {comBarra && <BarraViagem c={controle} />}

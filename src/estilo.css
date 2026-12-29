@@ -84,6 +84,7 @@ h2 { font-size: 1rem; font-weight: 700; margin: 24px 0 4px; }
 .inverter { position: absolute; right: 10px; top: 50%; width: 44px; height: 44px; margin-top: -22px; border-radius: 50%; background: var(--roxo-3); display: grid; place-items: center; }
 .sugestoes { position: absolute; left: 0; right: 0; top: calc(100% + 6px); background: var(--papel); color: var(--tinta); border-radius: 16px; padding: 6px 16px; box-shadow: 0 10px 30px rgb(43 22 82 / .25); z-index: 4; max-height: 46dvh; overflow-y: auto; }
 .sugestoes button { width: 100%; min-height: 54px; display: flex; align-items: center; gap: 12px; padding: 8px 0; } .sugestoes button + button { border-top: 1px solid var(--fio); } .sugestoes > .sub { padding: 14px 0; }
+.limpar { display: flex; align-items: center; gap: 12px; min-height: 48px; font-weight: 620; color: var(--roxo); }
 .quando { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: .92rem; color: #ddd3f0; }
 .quando button, .quando label { min-height: 44px; padding: 0 14px; border-radius: 12px; display: flex; align-items: center; position: relative; } .quando [aria-pressed="true"], .quando .marcado { background: var(--roxo-2); color: #fff; font-weight: 620; }
 .quando input { background: none; border: 0; color: inherit; color-scheme: dark; outline-offset: 4px; } .quando label:not(.marcado) input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; } .quando label:not(.marcado) input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; }

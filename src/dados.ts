@@ -79,17 +79,20 @@ export function useLocalizacao() {
   return { local, pedir };
 }
 
-/** Últimos itens usados, guardados só neste aparelho. */
+/** Últimos itens usados, guardados só neste aparelho. Quem usa a mesma lista em outro lugar da tela vê a mudança na hora. */
 export function useRecentes<T>(nome: string, chave: (v: T) => string) {
-  const [itens, setItens] = useState<T[]>(() => {
-    try { const v = JSON.parse(localStorage.getItem(nome) ?? "[]"); return Array.isArray(v) ? v : []; } catch { return []; }
-  });
-  const guardar = (v: T) => {
-    const novos = [v, ...itens.filter((i) => chave(i) !== chave(v))].slice(0, 6);
-    setItens(novos);
-    try { localStorage.setItem(nome, JSON.stringify(novos)); } catch { /* armazenamento cheio ou bloqueado */ }
+  const ler = (): T[] => { try { const v = JSON.parse(localStorage.getItem(nome) ?? "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
+  const [itens, setItens] = useState<T[]>(ler);
+  useEffect(() => {
+    const mudou = (e: Event) => { const d = (e as CustomEvent<{ nome: string; itens: T[] }>).detail; if (d.nome === nome) setItens(d.itens); };
+    addEventListener("recentes", mudou);
+    return () => removeEventListener("recentes", mudou);
+  }, [nome]);
+  const trocar = (novos: T[]) => {
+    try { if (novos.length) localStorage.setItem(nome, JSON.stringify(novos)); else localStorage.removeItem(nome); } catch { /* armazenamento cheio ou bloqueado */ }
+    dispatchEvent(new CustomEvent("recentes", { detail: { nome, itens: novos } }));
   };
-  return { itens, guardar };
+  return { itens, guardar: (v: T) => trocar([v, ...itens.filter((i) => chave(i) !== chave(v))].slice(0, 6)), limpar: () => trocar([]) };
 }
 
 export const coordTexto = (c: Coord) => `${c.lat.toFixed(4)},${c.lon.toFixed(4)}`;
