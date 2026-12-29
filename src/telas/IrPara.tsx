@@ -1,17 +1,19 @@
-import { IconArrowsSort, IconBus, IconChevronDown, IconCurrentLocation, IconHistory, IconMapPin, IconTrain, IconWalk } from "@tabler/icons-react";
+import { IconArrowsSort, IconChevronDown, IconCurrentLocation, IconHistory, IconMapPin, IconTrain, IconWalk } from "@tabler/icons-react";
 import { useEffect, useMemo, useState } from "react";
-import { corDaPlaca, decodificar, duracao, hora, nomeDoTrilho, nomeLegivel, numeroCurto, onibusQueDaTempo, textoDistancia, textoSaida } from "../core/apresentar";
+import { corDaPlaca, decodificar, duracao, hora, nomeDoTrilho, nomeLegivel, numeroCurto, textoDistancia, textoSaida } from "../core/apresentar";
 import { pelaEntrada } from "../core/entradas";
 import { dentroDeSP } from "../core/geo";
 import type { Chegada, Coord, Entrada, Lugar, Modo, Rota, Trecho } from "../core/tipos";
 import { semAcento } from "../core/linhas";
-import { comoPonta, localComPontos, type MeuLugar, type Sentido, type Trajeto } from "../core/trajetos";
+import { comoPonta, etapasCom, localComPontos, opcoesDeEntrada, type MeuLugar, type Sentido, type Trajeto } from "../core/trajetos";
 import type { ControleTrajetos } from "../trajetos";
 import { iconeDoLugar, LugaresSalvos } from "./Lugares";
 import { SalvarTrajeto } from "./Trajeto";
+import { etapasDaRota } from "../core/troca";
 import type { Etapa } from "../core/viagem";
 import { coordTexto, irPara, useDados, useRecentes, type EstadoLocal } from "../dados";
-import { AoVivo, Aviso, Esperando, Fontes, Mapa, Placa, Voltar } from "../partes/comuns";
+import { useOpcoes } from "../troca";
+import { AoVivo, Aviso, EntreiNoOnibus, Esperando, Fontes, Mapa, Placa, TrechoOnibus, Voltar } from "../partes/comuns";
 
 const TIPOS: Record<Modo, string> = { onibus: "Só ônibus", "": "Ônibus, trem e metrô" };
 type Escolher = (t: Pick<Trajeto, "nome">, s: Sentido) => void;
@@ -66,11 +68,10 @@ function Faixa({ rota }: { rota: Rota }) {
     : <span key={i} className="trecho-pe"><IconWalk size={19} aria-label="A pé" />{t.minutos}</span>)}</span>;
 }
 
-/** Próximo ônibus de verdade no ponto de embarque, para não confiar só na tabela de horários. */
-function ProximoOnibus({ trecho, caminhada }: { trecho: Trecho; caminhada: number }) {
-  const r = useDados<{ chegadas: Chegada[] }>(trecho.pontoId?.startsWith("br-sao-paulo_") ? `chegadas?ponto=${trecho.pontoId}` : null, 10000);
-  const c = r.dados && onibusQueDaTempo(r.dados.chegadas, trecho.linha ?? "", trecho.sentido ?? 1, caminhada);
-  return <p className="proximo">{c ? <span className="certo"><AoVivo sim />: chega no ponto {c.minutos <= 1 ? "já" : `em ${c.minutos} min`}</span> : <AoVivo sim={false} />}</p>;
+/** Trecho de ônibus da rota, com as linhas que servem a partir da hora em que a pessoa chega ao ponto. */
+function Embarque({ t, em, o, tempos = false }: { t: Trecho; em: number; /** Opções já buscadas pela tela. */ o?: ReturnType<typeof useOpcoes>; tempos?: boolean }) {
+  const daqui = useOpcoes(o ? undefined : { linha: t.linha ?? "", pontos: t.pontos ?? [] }, em, 30000);
+  return <TrechoOnibus de={t.de} para={t.para} detalhe={`${t.paradas === 1 ? "1 ponto" : `${t.paradas} pontos`}, ${t.minutos} min`} linha={t.linha ?? ""} cor={t.cor} grupos={(o ?? daqui).grupos} tempos={tempos && !!o?.grupos.length} />;
 }
 
 /** Próximos trens na estação de embarque, pela tabela, já descontando quem passa antes de a pessoa chegar lá. */
@@ -85,10 +86,15 @@ function DetalheRota({ rota, chega, fim, agora, iniciar, de, para, trajetos, esc
   const tudo = useMemo(() => tracos.flatMap((t) => t.coords), [tracos]);
   const inicio = tudo[0];
   const eu = useMemo(() => (inicio ? { lon: inicio[0], lat: inicio[1] } : null), [inicio]);
-  const etapas = rota.trechos.flatMap((t): Etapa[] => (t.tipo !== "a-pe" && t.pontos ? [{ linha: t.linha ?? "", destino: t.destino ?? "", cor: t.cor, ...(t.modo ? { modo: t.modo } : {}), pontos: t.pontos, desenho: t.desenho }] : []));
+  const etapas = useMemo(() => etapasDaRota(rota), [rota]);
   const deOnibus = etapas.filter((e) => !e.modo);
   const primeiro = rota.trechos.find((t) => t.tipo !== "a-pe");
+  /** Minutos daqui até a pessoa estar no ponto do trecho: no primeiro, só a caminhada. */
+  const chegaEm = (t: Trecho) => (t === primeiro ? antes : Math.max(0, Math.ceil((Date.parse(rota.trechos[rota.trechos.indexOf(t) - 1]?.fim ?? t.inicio) - agora) / 60000)));
   const antes = rota.trechos.slice(0, Math.max(0, rota.trechos.indexOf(primeiro!))).reduce((s, t) => s + t.minutos, 0);
+  const primeiroOnibus = rota.trechos.find((t) => t.tipo === "onibus");
+  const jaVem = !!primeiroOnibus && Date.parse(primeiroOnibus.inicio) - agora < 3600000;
+  const opcoes = useOpcoes(jaVem ? deOnibus[0] : undefined, primeiroOnibus ? chegaEm(primeiroOnibus) : 0, 10000);
   const perto = (t: Trecho) => t === primeiro && Date.parse(t.inicio) - agora < 3600000;
   return (
     <main className="tela com-mapa">
@@ -97,21 +103,17 @@ function DetalheRota({ rota, chega, fim, agora, iniciar, de, para, trajetos, esc
         <div className="titulo-rota"><h1>{duracao(rota.minutos)}</h1><span className="sub">{hora(rota.inicio)} até {hora(rota.fim)}</span></div>
         <p className="sub">{textoSaida(rota.inicio, agora)}</p>
         {!!rota.proximas?.length && <p className="sub">Outros horários: {rota.proximas.map(hora).join(", ")}</p>}
-        {deOnibus.length > 0 && <><button className="botao ambar cheio entrei" onClick={() => { iniciar(deOnibus); irPara("viagem"); }}><IconBus size={21} aria-hidden />Entrei no ônibus</button>
-        </>}
+        {deOnibus.length > 0 && <EntreiNoOnibus opcoes={opcoesDeEntrada(deOnibus[0]!, opcoes.linhas)} aoEntrar={(l) => { iniciar(etapasCom({ etapas: deOnibus }, l)); irPara("viagem"); }} />}
         <ol className="passos">
           {rota.trechos.filter((t) => t.tipo !== "a-pe" || t.minutos > 0).map((t, i) => (
             <li key={i}>
-              <span className="hora">{hora(t.inicio)}</span>
+              <span className="hora">{hora(t.tipo === "onibus" && t !== primeiro ? rota.trechos[rota.trechos.indexOf(t) - 1]!.fim : t.inicio)}</span>
               {t.tipo === "a-pe"
                 ? <div><strong>Ande {t.minutos} min</strong><p className="sub">{t.metros ? `${textoDistancia(t.metros)} ` : ""}até {t.para !== "Destino" ? t.para : rota.entrada && chega ? rota.entrada.aproximada ? `a entrada ${pelaEntrada(rota.entrada)}` : rota.entrada.nome : "o destino"}</p></div>
                 : t.modo ? <div><div className="linha-passo"><Placa linha={t.linha ?? ""} cor={t.cor} /><strong>{nomeDoTrilho(t.linha ?? "", t.modo)}, sentido {nomeLegivel(t.destino ?? "")}</strong></div>
                     {perto(t) ? <ProximosTrens trecho={t} caminhada={antes} /> : <p className="proximo"><AoVivo sim={false} /></p>}
                     <p className="sub">Embarque em {t.de}</p><p className="sub">Desça em {t.para}, {t.paradas === 1 ? "na próxima estação" : `depois de ${t.paradas} estações`} ({t.minutos} min)</p></div>
-                : <div><a className="linha-passo" href={`#/linha/${t.linha}/s${t.sentido}`}><Placa linha={t.linha ?? ""} cor={t.cor} /><strong>{nomeLegivel(t.destino ?? "")}</strong></a>
-                    {perto(t) ? <ProximoOnibus trecho={t} caminhada={antes} /> : <p className="proximo"><AoVivo sim={!!t.aoVivo} /></p>}
-                    {!!t.outras?.length && <p className="sub">Também serve: {listaOu(t.outras)}</p>}
-                    <p className="sub">Suba em {t.de}</p><p className="sub">Desça em {t.para}, {t.paradas === 1 ? "no próximo ponto" : `depois de ${t.paradas} pontos`} ({t.minutos} min)</p></div>}
+                : <div className="meio"><Embarque t={t} em={chegaEm(t)} o={t === primeiroOnibus ? opcoes : undefined} tempos={t === primeiro} /></div>}
             </li>))}
           <li><span className="hora">{hora(rota.fim)}</span><div><strong>Você chegou</strong>{rota.entrada && chega && <p className="sub">Entre {pelaEntrada(rota.entrada)}{rota.entrada.aproximada && ". O portão não está no mapa: confira no local"}</p>}</div></li>
         </ol>
