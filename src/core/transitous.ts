@@ -18,7 +18,7 @@ export interface TStopTime {
   directionId?: string; cancelled?: boolean; tripCancelled?: boolean; nextStops?: TPlace[];
 }
 export interface TGeocode extends Coord {
-  type: string; name: string; street?: string; houseNumber?: string; country?: string;
+  type: string; id?: string; category?: string; modes?: string[]; name: string; street?: string; houseNumber?: string; country?: string;
   areas?: { name: string; adminLevel: number }[];
 }
 
@@ -34,7 +34,7 @@ export function codigoSptrans(id: string): number | null {
 
 /** Como a fonte chama metrô (com o monotrilho) e trem. */
 const TRILHOS: Record<string, Trilho> = { SUBWAY: "metro", REGIONAL_RAIL: "trem" };
-const trilhoDe = (modos: string[] = []): Trilho | undefined => modos.map((m) => TRILHOS[m]).find(Boolean);
+export const trilhoDe = (modos: string[] = []): Trilho | undefined => modos.map((m) => TRILHOS[m]).find(Boolean);
 
 /** A fonte escreve "áGua" e "éDen": conserta a primeira letra acentuada. */
 export const arrumarNome = (s: string) => s.replace(/(^|[^\p{L}])([à-ÿ])(\p{Lu})(?=\p{Ll}|$)/gu, (_, a: string, b: string, c: string) => a + b.toUpperCase() + c.toLowerCase());

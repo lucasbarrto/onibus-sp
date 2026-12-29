@@ -5,7 +5,9 @@ export interface Coord { lat: number; lon: number }
 export type Trilho = "metro" | "trem";
 export interface Ponto extends Coord { id: string; nome: string; referencia?: string }
 export interface PontoPerto extends Ponto { distancia: number; modo?: Trilho }
-export interface Lugar extends Coord { nome: string; detalhe: string }
+export interface Lugar extends Coord { nome: string; detalhe: string; /** Lugar grande, com entradas conhecidas. */ area?: string }
+/** Portão ou entrada de um lugar grande. `aproximada`: o mapa não tem o portão, só a rua que passa ali. */
+export interface Entrada extends Coord { nome: string; aproximada?: boolean }
 
 export interface Chegada {
   linha: string;
@@ -45,7 +47,7 @@ export interface Trecho {
   /** Polyline codificada e a precisão usada nela. */
   desenho: { pontos: string; precisao: number };
 }
-export interface Rota { inicio: string; fim: string; minutos: number; trocas: number; metrosAPe: number; trechos: Trecho[]; /** O primeiro ônibus já está vindo. */ aoVivo?: boolean; /** Próximos embarques da mesma rota. */ proximas?: string[] }
+export interface Rota { inicio: string; fim: string; minutos: number; trocas: number; metrosAPe: number; trechos: Trecho[]; /** O primeiro ônibus já está vindo. */ aoVivo?: boolean; /** Por onde entrar no lugar grande (ou sair dele). */ entrada?: Entrada; /** Próximos embarques da mesma rota. */ proximas?: string[] }
 
 /** Linha que passa num ponto e para perto da descida. */
 export interface LinhaServe { linha: string; destino: string; sentido: 1 | 2; cor?: string; modo?: Trilho; pontos: Ponto[]; desenho: { pontos: string; precisao: number } }

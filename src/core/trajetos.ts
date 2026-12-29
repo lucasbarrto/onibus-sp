@@ -84,7 +84,7 @@ export function lerLugares(texto: string | null): MeuLugar[] {
       if (!l || typeof l.nome !== "string" || !l.nome || !Number.isFinite(l.lat) || !Number.isFinite(l.lon)) return [];
       vistos.add(x.id);
       const pontos = (Array.isArray(x.pontos) ? x.pontos : []).filter(pontoBom).slice(0, MAX_PONTOS);
-      return [{ id: x.id, nome: x.nome, lugar: { nome: l.nome, detalhe: String(l.detalhe ?? ""), lat: l.lat, lon: l.lon }, ...(pontos.length ? { pontos } : {}) }];
+      return [{ id: x.id, nome: x.nome, lugar: { nome: l.nome, detalhe: String(l.detalhe ?? ""), lat: l.lat, lon: l.lon, ...(typeof l.area === "string" && /^[wr]\d{1,12}$/.test(l.area) ? { area: l.area } : {}) }, ...(pontos.length ? { pontos } : {}) }];
     });
   } catch { return []; }
 }
