@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { acharAreas, espalhar, lerAreas, maisPerto, pelaEntrada } from "../src/core/entradas";
 import { lugaresPeloNome } from "../src/core/lugares";
@@ -60,6 +60,9 @@ describe("busca pelo nome do lugar", () => {
 });
 
 describe("rotas até um lugar grande", () => {
+  // Relógio fixo: perto da hora da viagem, a rota também consulta os ônibus ao vivo e o teste mudaria com o horário.
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"], now: Date.parse("2026-12-29T09:00:00Z") }); });
+  afterEach(() => { vi.useRealTimers(); });
   const url = (extra: string) => new Request(`http://x/api/rotas?de=-23.68,-46.7&para=-23.5877,-46.6582&quando=2026-12-29T11:00:00Z&area=w125450993${extra}`, { headers: { "x-real-ip": extra || "e" } });
   /** Fonte falsa: o ônibus para ao lado do Portão 5, e chegar a cada entrada demora conforme a distância até ela. */
   const fonte = (idas: string[]) => vi.fn(async (u: string) => {

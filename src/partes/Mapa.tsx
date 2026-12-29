@@ -4,6 +4,7 @@ import { type GeoJSONSource, type Map as MapaGL } from "maplibre-gl";
 import enderecoWorker from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef, useState } from "react";
+import { distancia } from "../core/geo";
 import { posicionarRotulos } from "../core/rotulos";
 import type { Coord } from "../core/tipos";
 
@@ -24,6 +25,19 @@ export interface PropsMapa {
 const colecao = (features: GeoJSON.Feature[]): GeoJSON.FeatureCollection => ({ type: "FeatureCollection", features });
 const semMovimento = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+/** Leva o ônibus da posição antiga à nova em 3 s, para ele andar no mapa em vez de pular. Devolve como parar. */
+function deslizar(mk: maplibregl.Marker, ate: Coord): () => void {
+  const de = mk.getLngLat(), inicio = performance.now();
+  let quadro = 0;
+  const passo = (agora: number) => {
+    const t = Math.min(1, Math.max(0, (agora - inicio) / 3000)), k = t * (2 - t);
+    mk.setLngLat([de.lng + (ate.lon - de.lng) * k, de.lat + (ate.lat - de.lat) * k]);
+    if (t < 1) quadro = requestAnimationFrame(passo);
+  };
+  quadro = requestAnimationFrame(passo);
+  return () => cancelAnimationFrame(quadro);
+}
+
 export default function Mapa({ centro, zoom = 15.5, enquadrar, eu, destino, pontos, tracos, veiculos, aoTocarPonto, aoMover, vista = 0, folga }: PropsMapa) {
   const caixa = useRef<HTMLDivElement>(null);
   const mapa = useRef<MapaGL | null>(null);
@@ -33,6 +47,7 @@ export default function Mapa({ centro, zoom = 15.5, enquadrar, eu, destino, pont
   acoes.current = { aoTocarPonto, aoMover };
   const jaEnquadrou = useRef(!!centro); // com centro inicial, o enquadramento é uma mudança de vista: anima
   const marcas = useRef(new Map<string, maplibregl.Marker>());
+  const destinos = useRef(new Map<string, Coord & { parar: () => void }>()); // para onde cada ônibus está deslizando
 
   // Põe cada etiqueta ao lado da sua bolinha, sem encavalar; quem não couber fica só com a bolinha até aproximar o mapa.
   const arrumar = useRef(() => {});
@@ -90,8 +105,8 @@ export default function Mapa({ centro, zoom = 15.5, enquadrar, eu, destino, pont
       if (alvo) acoes.current.aoTocarPonto?.(String(alvo.properties.id));
     });
     m.on("moveend", (e) => { arrumar.current(); if (e.originalEvent) { const c = m.getCenter(); acoes.current.aoMover?.({ lat: c.lat, lon: c.lng }); } });
-    const guardadas = marcas.current;
-    return () => { guardadas.clear(); m.remove(); mapa.current = null; setPronto(false); };
+    const guardadas = marcas.current, indo = destinos.current;
+    return () => { for (const d of indo.values()) d.parar(); indo.clear(); guardadas.clear(); m.remove(); mapa.current = null; setPronto(false); };
   }, []); // o mapa nasce uma vez; as mudanças entram pelos efeitos abaixo
 
   useEffect(() => {
@@ -119,7 +134,13 @@ export default function Mapa({ centro, zoom = 15.5, enquadrar, eu, destino, pont
         mk = new maplibregl.Marker({ element: el }).setLngLat([c.lon, c.lat]).addTo(mapa.current!);
         marcas.current.set(id, mk);
       }
-      mk.setLngLat([c.lon, c.lat]);
+      const antes = destinos.current.get(id);
+      if (antes?.lat === c.lat && antes.lon === c.lon) return; // já está lá ou a caminho
+      antes?.parar();
+      // Salto grande é correção do GPS ou volta de outra tela: vai direto.
+      const de = mk.getLngLat(), anda = classe === "marca-onibus" && !!antes && !semMovimento() && distancia({ lat: de.lat, lon: de.lng }, c) < 1500;
+      if (!anda) mk.setLngLat([c.lon, c.lat]);
+      destinos.current.set(id, { lat: c.lat, lon: c.lon, parar: anda ? deslizar(mk, c) : () => {} });
     };
     if (eu) marca("eu", eu, "marca-eu");
     if (destino) marca("destino", destino, "marca-destino");
@@ -136,7 +157,7 @@ export default function Mapa({ centro, zoom = 15.5, enquadrar, eu, destino, pont
       const t = el.querySelector("span");
       if (t && v.tempo && t.textContent !== v.tempo) t.textContent = v.tempo;
     }
-    for (const [id, mk] of marcas.current) if (!vivas.has(id)) { mk.remove(); marcas.current.delete(id); }
+    for (const [id, mk] of marcas.current) if (!vivas.has(id)) { destinos.current.get(id)?.parar(); destinos.current.delete(id); mk.remove(); marcas.current.delete(id); }
     arrumar.current();
   }, [pronto, eu, destino, veiculos]);
 

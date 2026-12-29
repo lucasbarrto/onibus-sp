@@ -72,10 +72,12 @@ Sem texto explicando o óbvio. Só ficam os que mudam o que a pessoa faz: estima
 - Verde `#0b7338`: ônibus confirmado ao vivo; a menos de 5 min, os minutos ficam em fundo verde cheio.
 - Confirmado com até 1 min aparece como "Já". Depois que passa, vira "Passou há 1 min" e "há 2 min", em cinza, e some.
   A SPTrans não informa a passagem: `src/core/passagens.ts` deduz quando o ônibus sai da lista, com o app aberto no ponto.
-  Ele sai da lista antes de chegar (medido: a 420 e 640 m); até a hora de chegar, continua como "Já".
+  Ele sai da lista antes de chegar (medido: a 420 e 640 m). Daí o app segue o ônibus pelo GPS da linha (`/api/aovivo`) e só diz "Passou"
+  quando ele chega perto do ponto e se afasta. Sem GPS recente (2 min), estima pela hora de chegar. "Passou" e "Já" juntos são dois ônibus.
 - Tocar num ponto afasta o mapa e mostra os ônibus confirmados que chegam em até 30 min, com linha e minutos.
   Horário estimado não tem posição, então não aparece no mapa.
-- O app atualiza as chegadas a cada 10 s. O GPS dos ônibus manda posição a cada 40 s mais ou menos, e a SPTrans adia a
+- O app atualiza as chegadas a cada 10 s, ou a cada 4 s com "Ver os ônibus" ligado; o ônibus desliza no mapa até a posição nova.
+  Medido em 29/12/2026: a posição muda a cada 20 s na mediana (até 44 s) e chega com uns 19 s de idade. Buscar mais rápido não melhora. A SPTrans adia a
   previsão quando o ônibus fica preso: o tempo pode ficar parado sem ser erro do app.
 - Vermelho `#c0261c`: tempo sem confirmação, sempre com o texto "Horário previsto (estimado)".
 - Âmbar `#ffb000` só para destino, aba ativa e ação principal.

@@ -27,6 +27,9 @@ describe("entrada", () => {
 });
 
 describe("rotas pelo ponto escolhido", () => {
+  // Relógio fixo: perto da hora da viagem, a rota também consulta os ônibus ao vivo e o teste mudaria com o horário.
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"], now: Date.parse("2026-12-29T09:00:00Z") }); });
+  afterEach(() => { vi.useRealTimers(); });
   const p = (stopId?: string) => ({ name: "P", lat: -23.5, lon: -46.6, stopId });
   const perna = (mode: string, stopId?: string) => ({ mode, from: p(stopId), to: p("br-sao-paulo_9"), startTime: "2026-12-29T11:10:00Z", endTime: "2026-12-29T11:30:00Z", duration: 1200, routeShortName: "1", legGeometry: { points: "", precision: 6 } });
   const viagem = (...legs: unknown[]) => ({ startTime: "2026-12-29T11:10:00Z", endTime: "2026-12-29T11:30:00Z", duration: 1200, transfers: 0, legs });
