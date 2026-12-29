@@ -1,5 +1,5 @@
 import { distancia } from "./geo.js";
-import type { Chegada, Coord, Itinerario, Lugar, Ponto, PontoPerto, Rota, Trecho } from "./tipos.js";
+import type { Chegada, Coord, Itinerario, Lugar, Ponto, LinhaServe, PontoPerto, Rota, Trecho, Trilho } from "./tipos.js";
 
 const PREFIXO = "br-sao-paulo_";
 
@@ -15,7 +15,7 @@ export interface TLeg {
 export interface TItinerary { startTime: string; endTime: string; duration: number; transfers: number; legs: TLeg[] }
 export interface TStopTime {
   place: TPlace; mode: string; headsign: string; routeShortName: string; routeColor?: string; tripId: string;
-  directionId?: string; cancelled?: boolean; tripCancelled?: boolean;
+  directionId?: string; cancelled?: boolean; tripCancelled?: boolean; nextStops?: TPlace[];
 }
 export interface TGeocode extends Coord {
   type: string; name: string; street?: string; houseNumber?: string; country?: string;
@@ -32,42 +32,69 @@ export function codigoSptrans(id: string): number | null {
   return /^\d+$/.test(n) ? Number(n) : null;
 }
 
+/** Como a fonte chama metrô (com o monotrilho) e trem. */
+const TRILHOS: Record<string, Trilho> = { SUBWAY: "metro", REGIONAL_RAIL: "trem" };
+const trilhoDe = (modos: string[] = []): Trilho | undefined => modos.map((m) => TRILHOS[m]).find(Boolean);
+
 /** A fonte escreve "áGua" e "éDen": conserta a primeira letra acentuada. */
 export const arrumarNome = (s: string) => s.replace(/(^|[^\p{L}])([à-ÿ])(\p{Lu})(?=\p{Ll}|$)/gu, (_, a: string, b: string, c: string) => a + b.toUpperCase() + c.toLowerCase());
 
+/** Estação vem como "Corinthians-itaquera": põe a maiúscula depois do hífen. */
+const nomeDoPonto = (p: TPlace) => {
+  const n = arrumarNome(p.name.replace(/, 0$/, ""));
+  return trilhoDe(p.modes) ? n.replace(/-(\p{Ll})/gu, (m) => m.toUpperCase()) : n;
+};
+
 export function paraPonto(p: TPlace): Ponto {
   const referencia = p.description?.split("Ref.:")[1]?.trim();
-  return { id: p.stopId ?? "", nome: arrumarNome(p.name.replace(/, 0$/, "")), lat: p.lat, lon: p.lon, ...(referencia ? { referencia } : {}) };
+  return { id: p.stopId ?? "", nome: nomeDoPonto(p), lat: p.lat, lon: p.lon, ...(referencia ? { referencia } : {}) };
 }
 
-export function pontosPerto(lista: TPlace[], centro: Coord, limite = 30): PontoPerto[] {
-  return lista
-    .filter((p) => ehDaSptrans(p.stopId) && p.modes?.includes("BUS"))
-    .map((p) => ({ ...paraPonto(p), distancia: Math.round(distancia(centro, p)) }))
-    .sort((a, b) => a.distancia - b.distancia)
-    .slice(0, limite);
+export function pontosPerto(lista: TPlace[], centro: Coord, limite = 30, raioOnibus = 850): PontoPerto[] {
+  const todos = lista
+    .filter((p) => ehDaSptrans(p.stopId) && (p.modes?.includes("BUS") || trilhoDe(p.modes)))
+    .map((p): PontoPerto => { const modo = p.modes?.includes("BUS") ? undefined : trilhoDe(p.modes); return { ...paraPonto(p), distancia: Math.round(distancia(centro, p)), ...(modo ? { modo } : {}) }; })
+    .sort((a, b) => a.distancia - b.distancia);
+  // Estação entra sempre: anda-se mais até ela do que até um ponto de ônibus.
+  const onibus = new Set(todos.filter((p) => !p.modo && p.distancia <= raioOnibus).slice(0, limite));
+  return todos.filter((p) => p.modo || onibus.has(p));
 }
 
 export function chegadasPrevistas(lista: TStopTime[], agora: Date): Chegada[] {
   return lista
-    .filter((s) => s.mode === "BUS" && !s.cancelled && !s.tripCancelled && s.place.departure)
+    .filter((s) => (s.mode === "BUS" || TRILHOS[s.mode]) && !s.cancelled && !s.tripCancelled && s.place.departure)
     .map((s) => ({
       linha: s.routeShortName,
       destino: arrumarNome(s.headsign),
       sentido: sentidoSptrans(s.directionId),
       minutos: Math.floor((Date.parse(s.place.departure!) - agora.getTime()) / 60000),
       aoVivo: false,
+      ...(TRILHOS[s.mode] ? { modo: TRILHOS[s.mode] } : {}),
       ...(s.routeColor ? { cor: `#${s.routeColor}` } : {}),
     }))
     .filter((c) => c.minutos >= 0)
     .sort((a, b) => a.minutos - b.minutos);
 }
 
-const nomeDoLocal = (p: TPlace) => (p.name === "START" ? "Origem" : p.name === "END" ? "Destino" : p.name);
+const nomeDoLocal = (p: TPlace) => (p.name === "START" ? "Origem" : p.name === "END" ? "Destino" : nomeDoPonto(p));
+
+/** Uma entrada por linha e sentido que sai do ponto e para a até `raio` metros da descida, com os pontos até lá. */
+export function linhasQueServem(partidas: TStopTime[], descida: Coord, raio = 400): (LinhaServe & { tripId: string })[] {
+  const saida = new Map<string, LinhaServe & { tripId: string }>();
+  for (const s of partidas) {
+    const modo = TRILHOS[s.mode], sentido = sentidoSptrans(s.directionId), k = `${s.routeShortName}|${sentido}`;
+    if ((s.mode !== "BUS" && !modo) || s.cancelled || s.tripCancelled || saida.has(k)) continue;
+    const d = (s.nextStops ?? []).map((p) => distancia(p, descida)), i = d.indexOf(Math.min(...d));
+    if (i < 0 || d[i]! > raio) continue;
+    saida.set(k, { tripId: s.tripId, linha: s.routeShortName, destino: arrumarNome(s.headsign), sentido, ...(s.routeColor ? { cor: `#${s.routeColor}` } : {}), ...(modo ? { modo } : {}),
+      pontos: [s.place, ...s.nextStops!.slice(0, i + 1)].map(paraPonto), desenho: { pontos: "", precisao: 6 } });
+  }
+  return [...saida.values()];
+}
 
 export function paraRotas(itinerarios: TItinerary[]): Rota[] {
   return itinerarios
-    .filter((i) => i.legs.every((l) => l.mode === "WALK" || l.mode === "BUS"))
+    .filter((i) => i.legs.every((l) => l.mode === "WALK" || l.mode === "BUS" || TRILHOS[l.mode]))
     .map((i) => {
       const trechos = i.legs.map((l): Trecho => {
         const base = {
@@ -77,13 +104,13 @@ export function paraRotas(itinerarios: TItinerary[]): Rota[] {
         };
         return l.mode === "WALK"
           ? { tipo: "a-pe", ...base, metros: Math.round(l.distance ?? 0) }
-          : { tipo: "onibus", ...base, linha: l.routeShortName, destino: l.headsign && arrumarNome(l.headsign), paradas: (l.intermediateStops?.length ?? 0) + 1,
+          : { ...(TRILHOS[l.mode] ? { tipo: "trilho", modo: TRILHOS[l.mode] } : { tipo: "onibus" }), ...base, linha: l.routeShortName, destino: l.headsign && arrumarNome(l.headsign), paradas: (l.intermediateStops?.length ?? 0) + 1,
               pontos: [l.from, ...(l.intermediateStops ?? []), l.to].map(paraPonto),
               sentido: sentidoSptrans(l.directionId), ...(l.routeColor ? { cor: `#${l.routeColor}` } : {}), ...(l.from.stopId ? { pontoId: l.from.stopId } : {}) };
       });
       return {
         inicio: i.startTime, fim: i.endTime, minutos: Math.round(i.duration / 60),
-        trocas: Math.max(0, trechos.filter((t) => t.tipo === "onibus").length - 1),
+        trocas: Math.max(0, trechos.filter((t) => t.tipo !== "a-pe").length - 1),
         metrosAPe: trechos.reduce((s, t) => s + (t.metros ?? 0), 0), trechos,
       };
     });

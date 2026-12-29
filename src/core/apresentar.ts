@@ -1,4 +1,4 @@
-import type { Chegada } from "./tipos.js";
+import type { Chegada, Trilho } from "./tipos.js";
 
 /** Decodifica uma polyline para pares [lon, lat], prontos para o mapa. */
 export function decodificar(texto: string, precisao: number): [number, number][] {
@@ -26,13 +26,13 @@ export function corDaPlaca(cor?: string): string {
   return c;
 }
 
-export interface GrupoChegadas { linha: string; destino: string; sentido: 1 | 2; cor?: string; aoVivo: boolean; minutos: number[]; /** Quantos dos primeiros `minutos` são confirmados. */ certos: number }
+export interface GrupoChegadas { linha: string; destino: string; sentido: 1 | 2; cor?: string; aoVivo: boolean; modo?: Trilho; minutos: number[]; /** Quantos dos primeiros `minutos` são confirmados. */ certos: number }
 /** Uma entrada por linha e sentido, com os próximos horários. */
 export function agruparChegadas(chegadas: Chegada[], porLinha = 3): GrupoChegadas[] {
   const grupos = new Map<string, GrupoChegadas>();
   for (const c of chegadas) {
     const k = `${c.linha}|${c.sentido}`;
-    const g = grupos.get(k) ?? { linha: c.linha, destino: nomeLegivel(c.destino), sentido: c.sentido, cor: c.cor, aoVivo: c.aoVivo, minutos: [], certos: 0 };
+    const g = grupos.get(k) ?? { linha: c.linha, destino: nomeLegivel(c.destino), sentido: c.sentido, cor: c.cor, aoVivo: c.aoVivo, ...(c.modo ? { modo: c.modo } : {}), minutos: [], certos: 0 };
     if (g.minutos.length < porLinha) { g.minutos.push(c.minutos); if (c.aoVivo) g.certos++; }
     grupos.set(k, g);
   }
@@ -73,8 +73,10 @@ export function nomeLegivel(s: string): string {
   return s.toLowerCase().replace(/(^|[\s./-])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase()).replace(/ (D[aeo]s?|E) /g, (m) => m.toLowerCase());
 }
 
-/** "8000-10" aparece como "8000"; atendimentos como "8000-21" ficam completos. */
-export const numeroCurto = (linha: string) => linha.replace(/-10$/, "");
+/** "8000-10" aparece como "8000"; atendimentos como "8000-21" ficam completos. "METRÔ L3" e "CPTM L09" viram "L3" e "L9". */
+export const numeroCurto = (linha: string) => linha.replace(/^(?:METRÔ|CPTM)\s*L?0*(\d+)$/i, "L$1").replace(/-10$/, "");
+/** "Metrô L3", "Trem L11". */
+export const nomeDoTrilho = (linha: string, modo: Trilho) => `${modo === "metro" ? "Metrô" : "Trem"} ${numeroCurto(linha)}`;
 export const textoDistancia = (m: number) => (m < 1000 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(1).replace(".", ",")} km`);
 /** Tempo a pé, a 75 m por minuto. */
 export const minutosAPe = (m: number) => Math.max(1, Math.round(m / 75));

@@ -1,4 +1,4 @@
-import type { Chegada, Lugar } from "./tipos.js";
+import type { Chegada, LinhaServe, Lugar } from "./tipos.js";
 import type { Etapa } from "./viagem.js";
 import { semAcento } from "./linhas.js";
 
@@ -29,7 +29,30 @@ export function lerTrajetos(texto: string | null): Trajeto[] {
   } catch { return []; }
 }
 
-/** Separa os ônibus da linha salva dos outros que passam no mesmo ponto. */
-export function separarChegadas(chegadas: Chegada[], linha: string) {
-  return { minha: chegadas.filter((c) => c.linha === linha), outras: chegadas.filter((c) => c.linha !== linha) };
+/** Separa quem leva até a descida (a linha salva e as outras que também servem) do resto que passa no ponto. */
+export function separarChegadas(chegadas: Chegada[], linha: string, servem: Pick<LinhaServe, "linha" | "sentido">[] = []) {
+  const chaves = new Set(servem.map((l) => `${l.linha}|${l.sentido}`));
+  const serve = (c: Chegada) => c.linha === linha || chaves.has(`${c.linha}|${c.sentido}`);
+  return { servem: chegadas.filter(serve), outras: chegadas.filter((c) => !serve(c)) };
+}
+
+/** Etapas da viagem quando a pessoa entra em outra linha que também serve: troca só o primeiro ônibus. */
+export function etapasCom(caminho: Caminho, l?: LinhaServe): Etapa[] {
+  const [primeira, ...resto] = caminho.etapas;
+  const nova = !l || l.linha === primeira?.linha ? primeira! : { linha: l.linha, destino: l.destino, cor: l.cor, pontos: l.pontos, desenho: l.desenho };
+  return [nova, ...resto].filter((e) => !e.modo);
+}
+
+/** Casa e trabalho: endereços guardados só neste aparelho. */
+export type NomeLugar = "casa" | "trabalho";
+export type MeusLugares = Partial<Record<NomeLugar, Lugar>>;
+export function lerLugares(texto: string | null): MeusLugares {
+  try {
+    const v = JSON.parse(texto ?? "{}") as MeusLugares | null, saida: MeusLugares = {};
+    for (const n of ["casa", "trabalho"] as const) {
+      const l = v?.[n];
+      if (l && typeof l.nome === "string" && l.nome && Number.isFinite(l.lat) && Number.isFinite(l.lon)) saida[n] = { nome: l.nome, detalhe: String(l.detalhe ?? ""), lat: l.lat, lon: l.lon };
+    }
+    return saida;
+  } catch { return {}; }
 }

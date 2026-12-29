@@ -1,9 +1,9 @@
 import { decodificar } from "./apresentar.js";
 import { distancia } from "./geo.js";
-import type { Coord, Ponto } from "./tipos.js";
+import type { Coord, Ponto, Trilho } from "./tipos.js";
 
 /** Um ônibus da viagem: os pontos vão até aquele em que a pessoa desce (o último). */
-export interface Etapa { linha: string; destino: string; cor?: string; pontos: Ponto[]; desenho: { pontos: string; precisao: number } }
+export interface Etapa { linha: string; destino: string; cor?: string; /** Só em trajeto salvo: metrô e trem não têm aviso de descida, porque o GPS falha no túnel. */ modo?: Trilho; pontos: Ponto[]; desenho: { pontos: string; precisao: number } }
 export interface Viagem {
   etapas: Etapa[];
   atual: number;
