@@ -21,7 +21,7 @@ export function contrasteComBranco(hex: string): number {
 }
 /** Cor da placa: a da SPTrans, escurecida até o número branco ficar legível. */
 export function corDaPlaca(cor?: string): string {
-  let c = /^#[0-9a-f]{6}$/i.test(cor ?? "") ? cor! : "#3b4a55";
+  let c = /^#[0-9a-f]{6}$/i.test(cor ?? "") ? cor! : "#4f4660";
   while (contrasteComBranco(c) < 4.5) c = `#${canais(c).map((v) => Math.floor(v * 0.94).toString(16).padStart(2, "0")).join("")}`;
   return c;
 }

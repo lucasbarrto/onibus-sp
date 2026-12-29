@@ -137,9 +137,9 @@ export function sairDoPonto(rotas: Rota[], origem: Coord, ponto: Coord & { id: s
   });
 }
 
-/** Fica com as rotas do tipo pedido: "metro" e "trem" precisam mesmo usar o metrô ou o trem. */
+/** Fica com as rotas do tipo pedido. */
 export const doTipo = (rotas: Rota[], modo: Modo): Rota[] =>
-  modo === "" ? rotas : rotas.filter((r) => (modo === "onibus" ? r.trechos.every((t) => t.tipo !== "trilho") : r.trechos.some((t) => t.modo === modo)));
+  modo === "" ? rotas : rotas.filter((r) => r.trechos.every((t) => t.tipo !== "trilho"));
 
 /** Entre as entradas de um lugar grande, andar 1 km a mais não compensa para ganhar 1 min: cada 2 min a pé contam 1 a mais. */
 const chegada = (r: Rota) => ms(r.fim) + (r.entrada ? (r.metrosAPe / 144) * MIN : 0);

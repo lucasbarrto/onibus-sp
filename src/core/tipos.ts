@@ -1,5 +1,5 @@
-/** Tipo de trajeto que a pessoa quer: só ônibus, com metrô ou com trem. Vazio: qualquer um. */
-export type Modo = "" | "onibus" | Trilho;
+/** Tipo de trajeto que a pessoa quer: só ônibus, ou ônibus, trem e metrô (vazio). Trem e metrô valem como uma coisa só. */
+export type Modo = "" | "onibus";
 export interface Coord { lat: number; lon: number }
 /** Metrô ou trem. Sem `modo`, é ônibus. */
 export type Trilho = "metro" | "trem";
