@@ -38,7 +38,7 @@ describe("apresentação", () => {
     expect(nomeLegivel("LGO. SÃO FRANCISCO")).toBe("Lgo. São Francisco");
     expect(nomeLegivel("PÇA. RAMOS DE AZEVEDO")).toBe("Pça. Ramos de Azevedo");
     expect(nomeLegivel("Term. Lapa")).toBe("Term. Lapa");
-    expect([numeroCurto("8000-10"), numeroCurto("5106-21")]).toEqual(["8000", "5106-21"]);
+    expect(["8000-10", "5106-21", "METRÔ L3", "METRÔ 15", "CPTM L09"].map(numeroCurto)).toEqual(["8000", "5106-21", "L3", "L15", "L9"]);
     expect([textoDistancia(102), textoDistancia(1250)]).toEqual(["100 m", "1,3 km"]);
     expect([duracao(23), duracao(65)]).toEqual(["23 min", "1h05"]);
     const t = Date.parse("2026-12-28T11:00:00Z");
