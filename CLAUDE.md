@@ -1,17 +1,18 @@
 # Ônibus SP
 
 PWA pessoal do Lucas para andar de ônibus, metrô e trem em São Paulo. O ônibus é o centro do app; metrô e trem
-voltaram em 28/12/2026, a pedido do Lucas (o botão "Só ônibus" em Ir para tira os dois da busca).
+voltaram em 28/12/2026, a pedido do Lucas (em Ir para dá para escolher: todos os tipos, só ônibus, ônibus e metrô, ônibus e trem).
 Uso no celular, instalado na tela inicial. Visual moderno, bonito e fácil de entender de primeira.
 
 ## Telas da primeira versão
 1. **Perto de mim**: mapa com os pontos próximos e o que está chegando em cada um.
-2. **Ir para**: origem e destino, com ônibus, metrô, trem e trechos a pé. Quem chega antes vem primeiro.
+2. **Ir para**: origem e destino, com ônibus, metrô, trem e trechos a pé. A ordem pesa a chegada e as trocas: cada troca a mais precisa poupar 10 min (`MIN_POR_TROCA`), ou 5 se for para metrô ou trem.
 3. **Linhas**: itinerário, pontos, horários e ônibus ao vivo no mapa.
 
 4. **Viagem** (`#/viagem`): depois de "Entrei no ônibus", segue o GPS e avisa a 2 pontos, a 1 ponto e na descida.
    Lógica em `src/core/viagem.ts` (sem DOM), GPS, som e tela acesa em `src/viagem.ts`. A posição não sai do aparelho.
-   Trajetos salvos (Indo e Voltando) e os endereços de Casa e Trabalho ficam no `localStorage`: `src/core/trajetos.ts`.
+   Trajetos salvos (Indo e Voltando) e os locais salvos (Casa, Trabalho e os que a pessoa criar, em Ir para) ficam no `localStorage`: `src/core/trajetos.ts`.
+   Cada local pode ter até 3 pontos de saída: `/api/rotas?pontos=` busca a partir deles (`sairDoPonto`, que recusa o outro lado da rua), inclusive quando o GPS está a até 150 m do local.
    O trajeto é **do ponto, não da linha**: `/api/servem` acha as linhas que também param a até 400 m da descida.
    Limite da web: com a tela bloqueada ou em outro app, o GPS e os avisos param.
 
@@ -50,13 +51,14 @@ Uso no celular, instalado na tela inicial. Visual moderno, bonito e fácil de en
 - O Transitous responde 429 a várias buscas de rota ao mesmo tempo: em testes, uma de cada vez.
 
 ## Decisões
-- Sem banco e sem login. Vercel em `gru1`.
+- Sem banco e sem login. Vercel em `gru1`. A branch `envio` não gera montagem (`vercel.json`): serve para enviar por partes.
 - Antes do primeiro deploy: auditoria básica (`auditor-seguranca`) e OK do Lucas.
 - Navegação por `#/tela`, para o botão Voltar do celular funcionar.
 - O service worker (`public/sw.js`) guarda o app, nunca as respostas de `/api`: tempo velho engana.
 
 ## Visual (aprovado pelo Lucas)
-Conceito: o letreiro do ônibus no bolso. O número da linha e os minutos são o que mais aparece.
+Conceito: o letreiro do ônibus no bolso. Os minutos são o que mais aparece; o número da linha vem em placa discreta (o Lucas pediu menor em 28/12/2026).
+Sem texto explicando o óbvio. Só ficam os que mudam o que a pessoa faz: estimado, erro e limite dos avisos.
 - Asfalto `#17222b`, fundo `#f3f5f4`, papel `#fbfcfb`, texto secundário `#55636d`.
 - Verde `#0b7338`: ônibus confirmado ao vivo; a menos de 5 min, os minutos ficam em fundo verde cheio.
 - Confirmado com até 1 min aparece como "Já". Depois que passa, vira "Passou há 1 min" e "há 2 min", em cinza, e some.
