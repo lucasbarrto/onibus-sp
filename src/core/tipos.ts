@@ -32,6 +32,8 @@ export interface Trecho {
   minutos: number;
   metros?: number;
   linha?: string;
+  /** Outras linhas que fazem este mesmo trecho: serve a que passar primeiro. */
+  outras?: string[];
   destino?: string;
   cor?: string;
   /** Pontos do embarque até a descida. */
