@@ -41,6 +41,11 @@ Uso no celular, instalado na tela inicial. Visual moderno, bonito e fácil de en
   Conferido com o OpenStreetMap em 19 endereços: 37 m de diferença na mediana.
 - **Endereço com número** (`src/core/endereco.ts`): a busca do Transitous exige espaço depois da vírgula e troca de rua
   quando não conhece o número. Por isso o app separa rua e número, busca os dois e fica na rua digitada.
+- **Lugares grandes** (parque, hospital, faculdade, shopping): `api/_dados/entradas.txt`, feito por `node tools/gerar-entradas.mjs` com o
+  OpenStreetMap. A busca por nome (`src/core/lugares.ts`) mostra o lugar, nunca o ponto de ônibus com o mesmo nome (o Lucas pediu em 28/12/2026);
+  estação e terminal ficam. O lugar leva um código (`area`), e `/api/rotas` compara até 3 entradas espalhadas e as mais perto de onde as melhores
+  rotas param (até 7 buscas, uma de cada vez). "Portão 5" é portão do mapa; `~Rua X` no arquivo é entrada aproximada, só a rua que passa ali.
+  Conferido com o Google Maps: Av. do Rio Bonito até o Ibirapuera, os dois mandam pegar o 5370 e descer no MAC/USP.
 
 ## Tempo das rotas (`src/core/rotas.ts`)
 - A tabela sozinha erra. `/api/rotas` consulta a Olho Vivo no embarque e na descida e usa o ônibus que está vindo e o
