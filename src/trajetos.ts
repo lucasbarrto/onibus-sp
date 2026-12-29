@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { lerLugares, lerTrajetos, salvarCaminho, type Caminho, type MeusLugares, type NomeLugar, type Sentido, type Trajeto } from "./core/trajetos";
-import type { Lugar } from "./core/tipos";
+import { lerLugares, lerTrajetos, salvarCaminho, salvarLugar, type Caminho, type MeuLugar, type Sentido, type Trajeto } from "./core/trajetos";
+import type { Lugar, Ponto } from "./core/tipos";
 
 const CHAVE = "trajetos";
 /** Trajetos da pessoa, guardados só neste aparelho. */
@@ -22,16 +22,23 @@ export function useTrajetos() {
 export type ControleTrajetos = ReturnType<typeof useTrajetos>;
 
 const CHAVE_LUGARES = "meus-lugares";
-/** Endereços de casa e trabalho, guardados só neste aparelho. */
+/** Locais salvos (casa, trabalho e os que a pessoa criar), guardados só neste aparelho. */
 export function useLugares() {
-  const [lugares, setLugares] = useState<MeusLugares>(() => { try { return lerLugares(localStorage.getItem(CHAVE_LUGARES)); } catch { return {}; } });
-  const salvar = (nome: NomeLugar, l: Lugar | null) => {
-    const novos = { ...lugares };
-    if (l) novos[nome] = l; else delete novos[nome];
-    try { localStorage.setItem(CHAVE_LUGARES, JSON.stringify(novos)); } catch { return false; }
-    setLugares(novos);
+  const [lista, setLista] = useState<MeuLugar[]>(() => { try { return lerLugares(localStorage.getItem(CHAVE_LUGARES)); } catch { return []; } });
+  const gravar = (nova: MeuLugar[]) => {
+    try { localStorage.setItem(CHAVE_LUGARES, JSON.stringify(nova)); } catch { return false; }
+    setLista(nova);
     return true;
   };
-  return { lugares, salvar };
+  return {
+    lista,
+    /** Devolve o que deu errado, ou "" se salvou. */
+    salvar: (nome: string, lugar: Lugar, id?: string, pontos?: Ponto[]) => {
+      const nova = salvarLugar(lista, nome, lugar, id, pontos);
+      if (!nova) return "Você já tem um local com esse nome.";
+      return gravar(nova) ? "" : "Não consegui salvar neste aparelho. O espaço pode estar cheio ou bloqueado.";
+    },
+    apagar: (id: string) => gravar(lista.filter((l) => l.id !== id)),
+  };
 }
 export type ControleLugares = ReturnType<typeof useLugares>;
