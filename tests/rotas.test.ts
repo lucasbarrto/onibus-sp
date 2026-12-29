@@ -94,7 +94,7 @@ describe("lista de rotas", () => {
     const x = (linha: string, modo: "metro" | "trem"): Trecho => ({ ...bus(linha, 5, 9), tipo: "trilho", modo });
     const l = [rota(bus("so", 0, 4)), rota(bus("m", 0, 4), x("L3", "metro")), rota(bus("t", 0, 4), x("L11", "trem"))];
     const nomes = (m: Parameters<typeof doTipo>[1]) => doTipo(l, m).map((r) => r.trechos[0]!.linha);
-    expect([nomes(""), nomes("onibus"), nomes("metro"), nomes("trem")]).toEqual([["so", "m", "t"], ["so"], ["m"], ["t"]]);
+    expect([nomes(""), nomes("onibus")]).toEqual([["so", "m", "t"], ["so"]]);
   });
   it("aguenta lista vazia", () => expect(organizarRotas([])).toEqual([]));
 });

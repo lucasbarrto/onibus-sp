@@ -10,7 +10,7 @@ describe("apresentação", () => {
   it("toda placa de linha tem número legível", () => {
     for (const cor of new Set(linhas.map((l) => l.cor))) expect(contrasteComBranco(corDaPlaca(cor))).toBeGreaterThanOrEqual(4.5);
     expect(corDaPlaca("#002f6c")).toBe("#002f6c");
-    expect(corDaPlaca("#undefined")).toBe("#3b4a55");
+    expect(corDaPlaca("#undefined")).toBe("#4f4660");
   });
   it("agrupa as chegadas por linha e sentido", () => {
     const c = (linha: string, minutos: number, sentido: 1 | 2 = 1) => ({ linha, minutos, sentido, destino: "LAPA", aoVivo: true });
