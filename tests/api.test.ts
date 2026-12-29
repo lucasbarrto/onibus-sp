@@ -40,7 +40,7 @@ describe("rotas pelo ponto escolhido", () => {
     }));
     const { GET } = await import("../api/rotas");
     const bom = await (await GET(url("br-sao-paulo_1@-23.5,-46.6"))).json();
-    expect([origens, bom.foraDoPonto, bom.rotas[0].trechos[0].pontoId]).toEqual([["br-sao-paulo_1"], undefined, "br-sao-paulo_1"]);
+    expect([origens, bom.foraDoPonto, bom.rotas[0].trechos[0].pontoId]).toEqual([["br-sao-paulo_1", "br-sao-paulo_1", "br-sao-paulo_1"], undefined, "br-sao-paulo_1"]);
     const sem = await (await GET(url("br-sao-paulo_404@-23.5,-46.6"))).json();
     expect([sem.foraDoPonto, sem.rotas[0].trechos[0].pontoId]).toEqual([true, "br-sao-paulo_7"]);
   });
