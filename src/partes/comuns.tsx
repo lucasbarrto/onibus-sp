@@ -1,7 +1,8 @@
-import { IconArrowLeft, IconRefresh } from "@tabler/icons-react";
-import { lazy, Suspense, type ReactNode } from "react";
-import { corDaPlaca, duracao, nomeLegivel, numeroCurto, situacao, type GrupoChegadas } from "../core/apresentar";
+import { IconArrowLeft, IconBus, IconRefresh } from "@tabler/icons-react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
+import { corDaPlaca, duracao, nomeLegivel, numeroCurto, situacao, tempoCurto, type GrupoChegadas } from "../core/apresentar";
 import { passouHa, type Passagem } from "../core/passagens";
+import type { LinhaServe } from "../core/tipos";
 import { voltar } from "../dados";
 import type { PropsMapa } from "./Mapa";
 
@@ -29,6 +30,28 @@ export function LinhaChegada({ g, aoTocar }: { g: GrupoChegadas; aoTocar?: () =>
       <Minutos min={g.minutos[0]!} aoVivo={g.aoVivo} />
     </Caixa>
   );
+}
+
+/**
+ * Um trecho de ônibus: onde sobe, onde desce e quais servem, do primeiro a passar em diante.
+ * Os minutos só entram com `tempos`, quando a pessoa está perto de pegar.
+ */
+export function TrechoOnibus({ de, para, detalhe, linha, cor, grupos, tempos }: {
+  de: string; para: string; detalhe?: string; linha: string; cor?: string; grupos: GrupoChegadas[]; tempos?: boolean;
+}) {
+  const max = tempos ? 3 : 4, vistos = grupos.slice(0, max), resto = grupos.length - vistos.length;
+  return <div className="trecho">
+    <p className="sobe">{de}</p><p className="desce">{para}{detalhe && <span className="sub">{detalhe}</span>}</p>
+    <div className="servem">{vistos.length ? vistos.map((g) => <span key={`${g.linha}${g.sentido}`}><Placa linha={g.linha} cor={g.cor} />{tempos && <b className={g.aoVivo ? "certo" : "estimado"}>{g.aoVivo ? tempoCurto(g.minutos[0]!) : `${g.minutos[0]} min`}</b>}</span>) : <span><Placa linha={linha} cor={cor} /></span>}{resto > 0 && !tempos && <span className="sub">e mais {resto}</span>}</div>
+    {tempos && vistos.some((g) => !g.aoVivo) && <p className="sub">Em vermelho: <AoVivo sim={false} /></p>}
+  </div>;
+}
+
+/** Botão de entrar no ônibus. Se mais de uma linha serve, pergunta em qual: é por ela que os avisos vão se guiar. */
+export function EntreiNoOnibus({ opcoes, aoEntrar }: { opcoes: LinhaServe[]; aoEntrar: (l?: LinhaServe) => void }) {
+  const [aberto, setAberto] = useState(false);
+  if (!aberto) return <button className="botao ambar cheio entrei" onClick={() => (opcoes.length > 1 ? setAberto(true) : aoEntrar(opcoes[0]))}><IconBus size={21} aria-hidden />{opcoes.length === 1 ? `Entrei no ${numeroCurto(opcoes[0]!.linha)}` : "Entrei no ônibus"}</button>;
+  return <div className="salvar entrei"><strong>Em qual você entrou?</strong><div className="fichas">{opcoes.map((l) => <button key={`${l.linha}${l.sentido}`} onClick={() => aoEntrar(l)} aria-label={`Entrei no ${numeroCurto(l.linha)}`}><Placa linha={l.linha} cor={l.cor} /></button>)}</div><button className="botao claro" onClick={() => setAberto(false)}>Cancelar</button></div>;
 }
 
 /** Ônibus que acabou de sair do ponto. */
