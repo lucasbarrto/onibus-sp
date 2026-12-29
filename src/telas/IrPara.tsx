@@ -1,23 +1,25 @@
-import { IconArrowsSort, IconBus, IconClock, IconCurrentLocation, IconHistory, IconMapPin, IconTrain, IconWalk } from "@tabler/icons-react";
+import { IconArrowsSort, IconBus, IconChevronDown, IconClock, IconCurrentLocation, IconHistory, IconMapPin, IconTrain, IconWalk } from "@tabler/icons-react";
 import { useEffect, useMemo, useState } from "react";
 import { corDaPlaca, decodificar, duracao, hora, nomeDoTrilho, nomeLegivel, numeroCurto, onibusQueDaTempo, textoDistancia, textoSaida } from "../core/apresentar";
 import { dentroDeSP } from "../core/geo";
-import type { Chegada, Coord, Lugar, Rota, Trecho } from "../core/tipos";
-import type { MeusLugares, Sentido, Trajeto } from "../core/trajetos";
+import type { Chegada, Coord, Lugar, Modo, Rota, Trecho } from "../core/tipos";
+import { semAcento } from "../core/linhas";
+import { comoPonta, localComPontos, type MeuLugar, type Sentido, type Trajeto } from "../core/trajetos";
 import type { ControleTrajetos } from "../trajetos";
-import { LugaresSalvos } from "./Lugares";
+import { iconeDoLugar, LugaresSalvos } from "./Lugares";
 import { SalvarTrajeto } from "./Trajeto";
 import type { Etapa } from "../core/viagem";
 import { coordTexto, irPara, useDados, useRecentes, type EstadoLocal } from "../dados";
 import { AoVivo, Aviso, Esperando, Fontes, Mapa, Placa, Voltar } from "../partes/comuns";
 
+const TIPOS: Record<Modo, string> = { "": "Todos", onibus: "Só ônibus", metro: "Ônibus e metrô", trem: "Ônibus e trem" };
 type Escolher = (t: Pick<Trajeto, "nome">, s: Sentido) => void;
 export type Ponta = Lugar | "eu" | null;
-export interface Viagem { de: Ponta; para: Ponta; quando: string; soOnibus?: boolean }
+export interface Viagem { de: Ponta; para: Ponta; quando: string; modo?: Modo; /** Ignora os pontos escolhidos do local de saída. */ todosPontos?: boolean }
 const nome = (p: Ponta) => (p === "eu" ? "Minha localização" : p?.nome ?? "");
 
-export function CampoLugar({ rotulo, valor, icone, foco, aoEscolher, podeEu, pedirLocal }: {
-  rotulo: string; valor: Ponta; icone: React.ReactNode; foco?: boolean; aoEscolher: (p: Ponta) => void; podeEu: boolean; pedirLocal: () => void;
+export function CampoLugar({ rotulo, valor, icone, foco, aoEscolher, podeEu, pedirLocal, salvos = [] }: {
+  rotulo: string; valor: Ponta; icone: React.ReactNode; foco?: boolean; aoEscolher: (p: Ponta) => void; podeEu: boolean; pedirLocal: () => void; salvos?: MeuLugar[];
 }) {
   const [texto, setTexto] = useState(nome(valor));
   const [aberto, setAberto] = useState(false);
@@ -30,19 +32,23 @@ export function CampoLugar({ rotulo, valor, icone, foco, aoEscolher, podeEu, ped
   }, [texto, aberto, valor]);
   const r = useDados<{ lugares: Lugar[] }>(consulta ? `lugares?q=${encodeURIComponent(consulta)}` : null);
   const opcoes = consulta ? r.dados?.lugares ?? [] : recentes.itens;
-  const escolher = (p: Ponta) => { if (p && p !== "eu") recentes.guardar(p); aoEscolher(p); setTexto(nome(p)); setAberto(false); (document.activeElement as HTMLElement | null)?.blur(); };
+  // Sem digitar, mostra todos os locais salvos; digitando, os que combinam com o texto.
+  const digitou = texto !== nome(valor) ? semAcento(texto.trim()) : "";
+  const meus = salvos.filter((l) => semAcento(l.nome).includes(digitou));
+  const escolher = (p: Ponta, guardar = true) => { if (guardar && p && p !== "eu") recentes.guardar(p); aoEscolher(p); setTexto(nome(p)); setAberto(false); (document.activeElement as HTMLElement | null)?.blur(); };
   return (
     <div className="campo" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) { setAberto(false); setTexto(nome(valor)); } }}>
       <label>{icone}<input value={texto} placeholder={rotulo} aria-label={rotulo} autoFocus={foco} autoComplete="off" enterKeyHint="search" maxLength={120}
         onFocus={(e) => { setAberto(true); e.target.select(); }} onChange={(e) => { setTexto(e.target.value); setAberto(true); }}
-        onKeyDown={(e) => { if (e.key === "Enter" && opcoes[0] && (consulta === texto.trim() || !consulta && texto === nome(valor))) escolher(opcoes[0]); if (e.key === "Escape") setAberto(false); }} /></label>
-      {aberto && (podeEu || opcoes.length > 0 || consulta) && (
+        onKeyDown={(e) => { if (e.key === "Enter" && digitou && meus[0]) escolher(comoPonta(meus[0]), false); else if (e.key === "Enter" && opcoes[0] && (consulta === texto.trim() || !consulta && texto === nome(valor))) escolher(opcoes[0]); if (e.key === "Escape") setAberto(false); }} /></label>
+      {aberto && (podeEu || opcoes.length > 0 || meus.length > 0 || consulta) && (
         <div className="sugestoes" tabIndex={-1}>
           {podeEu && valor !== "eu" && <button onClick={() => { pedirLocal(); escolher("eu"); }}><IconCurrentLocation size={20} aria-hidden /><span className="meio"><strong>Minha localização</strong></span></button>}
+          {meus.map((l) => { const Icone = iconeDoLugar(l.id); return <button key={l.id} onClick={() => escolher(comoPonta(l), false)}><Icone size={20} aria-hidden /><span className="meio"><strong>{l.nome}</strong><span className="sub">{l.lugar.nome}</span></span></button>; })}
           {opcoes.map((l) => <button key={`${l.lat}${l.lon}${l.nome}`} onClick={() => escolher(l)}>{consulta ? <IconMapPin size={20} aria-hidden /> : <IconHistory size={20} aria-hidden />}<span className="meio"><strong>{l.nome}</strong><span className="sub">{l.detalhe}</span></span></button>)}
           {consulta && r.carregando && <p className="sub">Procurando…</p>}
           {consulta && r.erro && <p className="sub">{r.erro}</p>}
-          {consulta && r.dados && !opcoes.length && <p className="sub">Não achei esse lugar. Tente o nome da rua com o número.</p>}
+          {consulta && r.dados && !opcoes.length && !meus.length && <p className="sub">Não achei esse lugar. Tente o nome da rua com o número.</p>}
         </div>
       )}
     </div>
@@ -88,7 +94,7 @@ function DetalheRota({ rota, fim, agora, iniciar, de, para, trajetos, escolher }
         <p className="sub">{textoSaida(rota.inicio, agora)}</p>
         {!!rota.proximas?.length && <p className="sub">Outros horários: {rota.proximas.map(hora).join(", ")}</p>}
         {deOnibus.length > 0 && <><button className="botao ambar cheio entrei" onClick={() => { iniciar(deOnibus); irPara("viagem"); }}><IconBus size={21} aria-hidden />Entrei no ônibus</button>
-        <p className="sub">Toque quando embarcar no {numeroCurto(deOnibus[0]!.linha)}. Eu aviso a hora de descer.</p></>}
+        </>}
         <ol className="passos">
           {rota.trechos.filter((t) => t.tipo !== "a-pe" || t.minutos > 0).map((t, i) => (
             <li key={i}>
@@ -111,15 +117,18 @@ function DetalheRota({ rota, fim, agora, iniciar, de, para, trajetos, escolher }
   );
 }
 
-export function IrPara({ local, pedir, viagem, setViagem, aberta, iniciar, trajetos, escolher, lugares, verRotas }: { lugares: MeusLugares; verRotas: (v: Viagem) => void; trajetos: ControleTrajetos; escolher: Escolher; iniciar: (e: Etapa[]) => void; local: EstadoLocal; pedir: () => void; viagem: Viagem; setViagem: (v: Viagem) => void; aberta: number | null }) {
-  const { de, para, quando, soOnibus = false } = viagem;
+export function IrPara({ local, pedir, viagem, setViagem, aberta, iniciar, trajetos, escolher, lugares, verRotas }: { lugares: MeuLugar[]; verRotas: (v: Viagem) => void; trajetos: ControleTrajetos; escolher: Escolher; iniciar: (e: Etapa[]) => void; local: EstadoLocal; pedir: () => void; viagem: Viagem; setViagem: (v: Viagem) => void; aberta: number | null }) {
+  const { de, para, quando, modo = "", todosPontos = false } = viagem;
   const coord = (p: Ponta): Coord | null => (p === "eu" ? local.coord : p);
   const lugar = (p: Ponta): Lugar | null => (p === "eu" ? local.coord && { nome: "Local de saída", detalhe: "", lat: local.coord.lat, lon: local.coord.lon } : p);
   const a = coord(de), b = coord(para);
   const usaEu = de === "eu" || para === "eu";
   const foraDeSP = usaEu && !!local.coord && !dentroDeSP(local.coord);
   const iso = quando ? new Date(`${quando}:00-03:00`).toISOString() : "";
-  const r = useDados<{ rotas: Rota[]; aPe: Rota | null }>(a && b && !foraDeSP ? `rotas?de=${coordTexto(a)}&para=${coordTexto(b)}${iso ? `&quando=${encodeURIComponent(iso)}` : ""}${soOnibus ? "&modo=onibus" : ""}` : null);
+  // Saindo de um local salvo (escolhido ou pelo GPS), as rotas partem só dos pontos que a pessoa usa ali.
+  const saida = localComPontos(lugares, a, de === "eu" ? 150 : 30);
+  const meusPontos = saida && !todosPontos ? `&pontos=${encodeURIComponent(saida.pontos!.map((p) => `${p.id}@${coordTexto(p)}`).join(";"))}` : "";
+  const r = useDados<{ rotas: Rota[]; aPe: Rota | null; foraDoPonto?: boolean }>(a && b && !foraDeSP ? `rotas?de=${coordTexto(a)}&para=${coordTexto(b)}${iso ? `&quando=${encodeURIComponent(iso)}` : ""}${modo ? `&modo=${modo}` : ""}${meusPontos}` : null);
   const [agora, setAgora] = useState(Date.now);
   useEffect(() => { const t = setInterval(() => setAgora(Date.now()), 15000); return () => clearInterval(t); }, []);
 
@@ -133,26 +142,29 @@ export function IrPara({ local, pedir, viagem, setViagem, aberta, iniciar, traje
       <header className="topo">
         <h1>Ir para</h1>
         <div className="campos">
-          <CampoLugar rotulo="Saindo de onde?" valor={de} icone={<IconCurrentLocation size={20} aria-hidden />} aoEscolher={(p) => mudar({ de: p })} podeEu pedirLocal={pedir} />
-          <CampoLugar rotulo="Para onde você vai?" valor={para} icone={<IconMapPin size={20} className="ambar" aria-hidden />} foco={!para} aoEscolher={(p) => mudar({ para: p })} podeEu={false} pedirLocal={pedir} />
-          <button className="inverter" onClick={() => mudar({ de: para, para: de })} aria-label="Inverter origem e destino"><IconArrowsSort size={20} aria-hidden /></button>
+          <CampoLugar rotulo="Saindo de onde?" valor={de} icone={<IconCurrentLocation size={20} aria-hidden />} aoEscolher={(p) => mudar({ de: p, todosPontos: false })} podeEu pedirLocal={pedir} salvos={lugares} />
+          <CampoLugar rotulo="Para onde você vai?" valor={para} icone={<IconMapPin size={20} className="ambar" aria-hidden />} foco={!para} aoEscolher={(p) => mudar({ para: p })} podeEu={false} pedirLocal={pedir} salvos={lugares} />
+          <button className="inverter" onClick={() => mudar({ de: para, para: de, todosPontos: false })} aria-label="Inverter origem e destino"><IconArrowsSort size={20} aria-hidden /></button>
         </div>
         <div className="quando"><IconClock size={18} aria-hidden />
           <button aria-pressed={!quando} onClick={() => mudar({ quando: "" })}>Sair agora</button>
-          <label className={quando ? "marcado" : ""}><span>{quando ? "" : "Escolher horário"}</span><input type="datetime-local" aria-label="Horário de saída" value={quando} onChange={(e) => mudar({ quando: e.target.value })} /></label>
-          <button aria-pressed={soOnibus} onClick={() => mudar({ soOnibus: !soOnibus })}>Só ônibus</button>
+          <label className={quando ? "marcado" : ""}><span>{quando ? "" : "Horário"}</span><input type="datetime-local" aria-label="Horário de saída" value={quando} onChange={(e) => mudar({ quando: e.target.value })} /></label>
+          <label className={modo ? "tipo-rota marcado" : "tipo-rota"}><span aria-hidden>{TIPOS[modo]}</span><IconChevronDown size={16} aria-hidden />
+            <select aria-label="Tipo de trajeto" value={modo} onChange={(e) => mudar({ modo: e.target.value as Modo })}>{(Object.keys(TIPOS) as Modo[]).map((m) => <option key={m} value={m}>{TIPOS[m]}</option>)}</select></label>
         </div>
       </header>
       <section className="corpo">
         {usaEu && !local.coord && (local.fase === "buscando" ? <Aviso texto="Achando sua localização…" /> : (
-          <Aviso texto={local.erro ?? "Preciso da sua localização para sair daqui. Se preferir, digite o endereço de saída."}><button className="botao ambar" onClick={pedir}><IconCurrentLocation size={18} aria-hidden />Usar minha localização</button></Aviso>))}
+          <Aviso texto={local.erro ?? "Preciso da sua localização."}><button className="botao ambar" onClick={pedir}><IconCurrentLocation size={18} aria-hidden />Usar minha localização</button></Aviso>))}
         {foraDeSP && <Aviso texto="Você está fora da Grande São Paulo. Digite o endereço de saída." />}
         {trajetos.sugestao && !!r.dados?.rotas.length && <p className="dica-salvar">Escolha a rota de {trajetos.sugestao.sentido === "ida" ? "ida" : "volta"} de <strong>{trajetos.sugestao.nome}</strong>. <button onClick={() => trajetos.setSugestao(null)}>Cancelar</button></p>}
         {!para && <LugaresSalvos lugares={lugares} ir={verRotas} />}
+        {saida && a && b && <p className="dica-salvar">{todosPontos ? "Todos os pontos."
+          : r.dados?.foraDoPonto ? <>Sem rota agora pelo seu ponto em <strong>{saida.nome}</strong>. Estas saem de outros.</>
+          : <><strong>{saida.nome}</strong>, ponto {saida.pontos!.map((p) => p.nome).join(" ou ")}.</>} {!r.dados?.foraDoPonto && <button onClick={() => mudar({ todosPontos: !todosPontos })}>{todosPontos ? "Usar só o meu ponto" : "Ver todos os pontos"}</button>}</p>}
         {r.carregando && <Esperando n={4} />}
         {r.erro && <Aviso texto={r.erro} repetir={r.repetir} />}
-        {r.dados && !r.dados.rotas.length && <Aviso texto={soOnibus ? "Não achei rota só de ônibus para esse horário. Desligue Só ônibus ou tente outro horário." : "Não achei rota para esse horário. Tente sair em outro horário."} />}
-        {!!r.dados?.rotas.length && <p className="nota-rotas">Quem chega antes aparece primeiro. Com <AoVivo sim />, a conta usa o ônibus que já está vindo.</p>}
+        {r.dados && !r.dados.rotas.length && <Aviso texto={modo ? `Nenhuma rota de ${TIPOS[modo].toLowerCase()} para esse horário.` : "Não achei rota para esse horário. Tente sair em outro horário."}>{modo && <button className="botao claro" onClick={() => mudar({ modo: "" })}>Ver todas as rotas</button>}</Aviso>}
         {r.dados?.rotas.map((x, i) => (
           <button className="cartao" key={`${x.inicio}${i}`} onClick={() => irPara(`ir/${i}`)}>
             <span className="cabeca"><span className="tempo">{x.minutos < 60 ? <>{x.minutos} <small>min</small></> : duracao(x.minutos)}</span><span className="sub">chega às {hora(x.fim)}</span></span>
