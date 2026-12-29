@@ -1,7 +1,7 @@
 import { chegadasAoVivo, type OVPrevisao } from "../src/core/olhovivo.js";
 import { espalhar, maisPerto } from "../src/core/entradas.js";
 import { ajustarRota, andarDeVerdade, caminhada, doTipo, organizarRotas, pontosParaConsultar, sairDoPonto, type AoVivoPorPonto } from "../src/core/rotas.js";
-import { codigoSptrans, paraRotas, type TItinerary, type TPlace } from "../src/core/transitous.js";
+import { codigoSptrans, paraPonto, paraRotas, type TItinerary, type TPlace } from "../src/core/transitous.js";
 import type { Coord, Entrada, Modo, Rota } from "../src/core/tipos.js";
 import { areasDeSP } from "./_lib/areas.js";
 import { ErroHttp, lerCoord, lerTexto, PONTO, rota } from "./_lib/http.js";
@@ -115,7 +115,7 @@ export const GET = rota(30, async (q) => {
     const saida = quando ? Date.parse(quando) : Date.now(), time = new Date(saida + caminhada(de, p).minutos * 60000).toISOString();
     const daqui = async (extra: Record<string, string> = {}) => {
       const r = await buscar({ fromPlace: p.id, time, maxPreTransitTime: "0", ...extra });
-      return sairDoPonto(ler(r.itineraries), de, { ...p, nome: r.from?.name }).filter((x) => Date.parse(x.inicio) <= saida + ESPERA_MAXIMA);
+      return sairDoPonto(ler(r.itineraries), de, { ...p, nome: r.from && paraPonto(r.from).nome }).filter((x) => Date.parse(x.inicio) <= saida + ESPERA_MAXIMA);
     };
     // Ponto que saiu do cadastro dá erro na fonte: segue com os outros.
     rotas.push(...await pelasEntradas(daqui).catch(() => []));
