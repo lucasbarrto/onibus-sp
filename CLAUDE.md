@@ -48,6 +48,10 @@ Uso no celular, instalado na tela inicial. Visual moderno, bonito e fácil de en
 - Sem previsão da SPTrans, vale a tabela, como "Horário previsto (estimado)". Metrô e trem não têm ao vivo.
 - A tabela deixa o metrô lento demais (L3 a 24 km/h). `VELOCIDADE` corrige L1, L2 e L3; as outras linhas seguem a tabela.
   A L8 (15 km/h) e a L7 também parecem lentas, mas falta fonte para corrigir.
+- A fonte só troca entre pontos quase vizinhos, a menos que a busca leve `useRoutedTransfers=true`. São até 3 buscas por rota, uma de cada vez: normal, até 1 troca,
+  e até 1 troca com `transferTimeFactor=2` (traz as que andam pouco; `andarDeVerdade` desfaz o tempo dobrado). As extras param em 4 s.
+- Linhas que passam no mesmo embarque e na mesma descida viram um cartão só (`outras`, em "No lugar do 6000").
+- A tabela da fonte pode diferir da do Google: em 28/12/2026 faltava a N632-11 e a 637R tinha outros horários à noite.
 - O Transitous responde 429 a várias buscas de rota ao mesmo tempo: em testes, uma de cada vez.
 
 ## Decisões
