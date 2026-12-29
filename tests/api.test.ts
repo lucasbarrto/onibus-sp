@@ -109,7 +109,7 @@ describe("olho vivo", () => {
 });
 
 describe("ônibus na troca", () => {
-  const depois = (min: number) => new Date(Date.now() + min * 60000 + 30000).toISOString();
+  const inicio = Date.now(), depois = (min: number) => new Date(inicio + min * 60000 + 30000).toISOString();
   const passa = (linha: string, min: number, fim = "-23.5") => ({ place: { name: "P", stopId: "br-sao-paulo_1", lat: -23.51, lon: -46.6, departure: depois(min) }, mode: "BUS", headsign: "Lapa", routeShortName: linha, tripId: linha + min, nextStops: [{ name: "F", lat: Number(fim), lon: -46.6 }] });
   it("com `em`, junta os horários de agora com os de quando a pessoa chega, sem repetir", async () => {
     vi.stubEnv("SPTRANS_TOKEN", "");

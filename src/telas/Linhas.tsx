@@ -1,4 +1,4 @@
-import { IconArrowsExchange, IconBus, IconSearch, IconWheelchair } from "@tabler/icons-react";
+import { IconArrowsExchange, IconBus, IconSearch, IconTrash, IconWheelchair } from "@tabler/icons-react";
 import { useEffect, useMemo, useState } from "react";
 import { corDaPlaca, decodificar, hora, numeroCurto } from "../core/apresentar";
 import { buscarLinhas } from "../core/linhas";
@@ -39,7 +39,7 @@ export function Linhas({ texto, setTexto }: { texto: string; setTexto: (t: strin
       <section className="corpo lista-corpo">
         {erro && <Aviso texto="Não consegui carregar a lista de linhas." repetir={carregar} />}
         {!lista && !erro && <Esperando />}
-        {lista && !texto.trim() && vistas.length > 0 && <><h2>Vistas há pouco</h2><div className="lista">{vistas.map((l) => <Item key={l.id} l={l} />)}</div></>}
+        {lista && !texto.trim() && vistas.length > 0 && <><h2>Vistas há pouco</h2><div className="lista">{vistas.map((l) => <Item key={l.id} l={l} />)}</div><button className="limpar" onClick={recentes.limpar}><IconTrash size={20} aria-hidden />Limpar histórico</button></>}
         {lista && texto.trim() && !achadas.length && <Aviso texto="Nenhuma linha da SPTrans com esse número ou nome." />}
         <div className="lista">{achadas.map((l) => <Item key={l.id} l={l} />)}</div>
         <Fontes />

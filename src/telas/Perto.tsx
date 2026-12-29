@@ -49,7 +49,7 @@ export function Perto({ local, pedir, trajetos, escolher: escolherRota }: { loca
     <main className="tela com-mapa">
       <div className={verOnibus ? "area-mapa grande" : "area-mapa"}>
         <Mapa centro={ponto ?? base ?? undefined} zoom={base ? 15.5 : 12} eu={euEmSP} pontos={noMapa} veiculos={veiculos} aoTocarPonto={escolher} enquadrar={quadro} vista={vista} aoMover={setOlhando} folga={{ top: 88, bottom: verOnibus ? 104 : 40 }} />
-        <button className="busca-topo" onClick={() => irPara("ir")}><IconSearch size={20} aria-hidden />Para onde você vai?</button>
+        <button className="busca-topo" onClick={() => irPara("ir/buscar")}><IconSearch size={20} aria-hidden />Para onde você vai?</button>
         {longe && <button className="botao flutua" onClick={() => { setArea(olhando); setOlhando(null); setEscolhido(null); setVerOnibus(false); setQuadro(undefined); }}>Buscar nesta área</button>}
         {!longe && ponto && onibus.length > 0 && <button className="botao ver" onClick={verOnibus ? mostrarPonto : mostrarOnibus}>{verOnibus ? <><IconMapPin size={19} aria-hidden />Ver o ponto</> : <><IconBus size={19} aria-hidden />Ver os ônibus</>}</button>}
         {local.fase !== "parado" && <button className="redondo localizar" onClick={pedir} aria-label="Ir para minha localização"><IconCurrentLocation size={22} aria-hidden /></button>}
