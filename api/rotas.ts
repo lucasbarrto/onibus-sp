@@ -28,7 +28,7 @@ async function consultarAoVivo(rotas: Rota[], agora: number): Promise<AoVivoPorP
   return new Map(vivo);
 }
 
-const MODOS: Record<Modo, string> = { "": "BUS,SUBWAY,REGIONAL_RAIL", onibus: "BUS", metro: "BUS,SUBWAY", trem: "BUS,REGIONAL_RAIL" };
+const MODOS: Record<Modo, string> = { "": "BUS,SUBWAY,REGIONAL_RAIL", onibus: "BUS" };
 /** Rota pelo ponto da pessoa que sai depois disso não ajuda: melhor mostrar os outros pontos. */
 const ESPERA_MAXIMA = 90 * 60000;
 
@@ -50,13 +50,14 @@ function lerPontos(v: string | null): (Coord & { id: string })[] {
   return partes.map((p) => { const [id = "", c = ""] = p.split("@", 2); return { id: lerTexto(id, PONTO, "ponto"), ...lerCoord(c) }; });
 }
 
-/** Rotas de ônibus, metrô, trem e caminhada. `quando` é opcional (ISO 8601); `modo` escolhe só ônibus, com metrô ou com trem; `pontos` prende a saída; `area` e `areaDe` são lugares grandes, com a melhor entrada escolhida aqui ou em `entrada`. */
+/** Rotas de ônibus, metrô, trem e caminhada. `quando` é opcional (ISO 8601); `modo=onibus` tira o trem e o metrô; `pontos` prende a saída; `area` e `areaDe` são lugares grandes, com a melhor entrada escolhida aqui ou em `entrada`. */
 export const GET = rota(30, async (q) => {
   let de = lerCoord(q.get("de")), para = lerCoord(q.get("para"));
   const quando = q.get("quando");
   if (quando && (quando.length > 30 || Number.isNaN(Date.parse(quando)))) throw new ErroHttp(400, "Horário inválido.");
   const pontos = lerPontos(q.get("pontos"));
-  const modo = lerTexto(q.get("modo") || "todos", /^(todos|onibus|metro|trem)$/, "tipo").replace("todos", "") as Modo;
+  // "metro" e "trem" vêm de quem ainda está com o app antigo aberto: valem como todos.
+  const modo: Modo = lerTexto(q.get("modo") || "todos", /^(todos|onibus|metro|trem)$/, "tipo") === "onibus" ? "onibus" : "";
   const entradasPara = lerEntradas(q.get("area")), entradasDe = pontos.length ? [] : lerEntradas(q.get("areaDe"));
   // Compara as entradas do destino; se só a origem é um lugar grande, as dela.
   const chega = entradasPara.length > 0, entradas = chega ? entradasPara : entradasDe;
