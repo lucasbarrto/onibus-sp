@@ -93,3 +93,7 @@ export function lerLugares(texto: string | null): MeuLugar[] {
     });
   } catch { return []; }
 }
+
+/** Troca o nome dos pontos já salvos no aparelho, onde quer que apareçam. */
+export const comNomes = <T,>(v: T, nomes: Map<string, string>): T =>
+  JSON.parse(JSON.stringify(v), (_, x) => (x && typeof x === "object" && nomes.has(x.id) ? { ...x, nome: nomes.get(x.id) } : x)) as T;
