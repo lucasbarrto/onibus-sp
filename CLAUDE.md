@@ -1,7 +1,7 @@
 # Ônibus SP
 
 PWA pessoal do Lucas para andar de ônibus, metrô e trem em São Paulo. O ônibus é o centro do app; metrô e trem
-voltaram em 28/12/2026, a pedido do Lucas (em Ir para dá para escolher: todos os tipos, só ônibus, ônibus e metrô, ônibus e trem).
+voltaram em 28/12/2026, a pedido do Lucas (em Ir para há duas opções, pedidas em 29/12/2026: "Só ônibus", que é o padrão, e "Ônibus, trem e metrô"; trem e metrô contam como uma coisa só).
 Uso no celular, instalado na tela inicial. Visual moderno, bonito e fácil de entender de primeira.
 
 ## Telas da primeira versão
@@ -68,7 +68,8 @@ Uso no celular, instalado na tela inicial. Visual moderno, bonito e fácil de en
 ## Visual (aprovado pelo Lucas)
 Conceito: o letreiro do ônibus no bolso. Os minutos são o que mais aparece; o número da linha vem em placa discreta (o Lucas pediu menor em 28/12/2026).
 Sem texto explicando o óbvio. Só ficam os que mudam o que a pessoa faz: estimado, erro e limite dos avisos.
-- Asfalto `#17222b`, fundo `#f3f5f4`, papel `#fbfcfb`, texto secundário `#55636d`.
+- Paleta roxa (o Lucas pediu em 29/12/2026, no lugar do azul-asfalto): roxo `#4b2a8c` em topo, botões e pontos do mapa, com `#5f3da6` e `#7a58c2` por cima dele;
+  texto `#231538`, texto secundário `#62566f`, fundo `#f5f2fb`, papel `#fefdff`. Ícones do app no mesmo roxo.
 - Verde `#0b7338`: ônibus confirmado ao vivo; a menos de 5 min, os minutos ficam em fundo verde cheio.
 - Confirmado com até 1 min aparece como "Já". Depois que passa, vira "Passou há 1 min" e "há 2 min", em cinza, e some.
   A SPTrans não informa a passagem: `src/core/passagens.ts` deduz quando o ônibus sai da lista, com o app aberto no ponto.
