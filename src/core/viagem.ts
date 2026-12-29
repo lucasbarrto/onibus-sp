@@ -1,9 +1,11 @@
 import { decodificar } from "./apresentar.js";
 import { distancia } from "./geo.js";
-import type { Coord, Ponto, Trilho } from "./tipos.js";
+import type { Coord, LinhaServe, Ponto, Trilho } from "./tipos.js";
 
 /** Um ônibus da viagem: os pontos vão até aquele em que a pessoa desce (o último). */
-export interface Etapa { linha: string; destino: string; cor?: string; /** Só em trajeto salvo: metrô e trem não têm aviso de descida, porque o GPS falha no túnel. */ modo?: Trilho; pontos: Ponto[]; desenho: { pontos: string; precisao: number } }
+export interface Etapa { linha: string; destino: string; cor?: string; /** Só em trajeto salvo: metrô e trem não têm aviso de descida, porque o GPS falha no túnel. */ modo?: Trilho; pontos: Ponto[]; desenho: { pontos: string; precisao: number };
+  /** Minutos da rota entre o embarque e a descida. */ minutos?: number;
+  /** Minutos da descida até o embarque do próximo ônibus, quando há metrô ou trem no meio. Vazio: é só a caminhada. */ ateProxima?: number }
 export interface Viagem {
   etapas: Etapa[];
   atual: number;
@@ -65,8 +67,24 @@ export function tracado(e: Etapa): Traco {
   return t;
 }
 
+/** A parte do desenho entre o embarque e a descida: o de outra linha vem com o itinerário inteiro. */
+export function caminhoDaEtapa(e: Etapa): [number, number][] {
+  const t = tracado(e), de = t.pontos[0]!, ate = t.pontos.at(-1)!, par = (p: Coord): [number, number] => [p.lon, p.lat];
+  return [par(e.pontos[0]!), ...t.coords.filter((_, i) => t.acum[i]! > de && t.acum[i]! < ate), par(e.pontos.at(-1)!)];
+}
+
 export const comecar = (etapas: Etapa[], agora: number, atual = 0): Viagem => ({ etapas, atual, fase: "abordo", s: null, em: agora, inicio: agora, fora: 0, passouDoPonto: false });
-export const proximaEtapa = (v: Viagem, agora: number): Viagem => ({ ...comecar(v.etapas, agora, v.atual + 1), inicio: v.inicio });
+/** Passa para o próximo ônibus. Com `l`, a pessoa entrou em outra linha que também serve. */
+export const proximaEtapa = (v: Viagem, agora: number, l?: LinhaServe): Viagem =>
+  ({ ...comecar(v.etapas.map((e, i) => (i === v.atual + 1 ? comLinha(e, l) : e)), agora, v.atual + 1), inicio: v.inicio });
+/** A mesma etapa feita por outra linha: mudam os pontos e o caminho; o resto do plano fica. */
+export const comLinha = (e: Etapa, l?: LinhaServe): Etapa =>
+  !l || l.linha === e.linha ? e : { ...e, linha: l.linha, destino: l.destino, cor: l.cor, pontos: l.pontos, desenho: l.desenho };
+/** Põe o desenho da rua que chegou depois na etapa de agora e procura a pessoa nele de novo. */
+export function comDesenho(v: Viagem, etapa: Etapa, desenho: Etapa["desenho"]): Viagem {
+  if (v.fase !== "abordo" || v.etapas[v.atual] !== etapa) return v;
+  return { ...v, s: null, fora: 0, etapas: v.etapas.map((e) => (e === etapa ? { ...e, desenho } : e)) };
+}
 
 /** Avança a viagem com um sinal de GPS. O progresso só anda para a frente. */
 export function avancar(v: Viagem, sinal: Sinal, agora: number): Viagem {

@@ -1,6 +1,6 @@
 import type { Chegada, Coord, LinhaServe, Lugar, Ponto } from "./tipos.js";
 import { distancia } from "./geo.js";
-import type { Etapa } from "./viagem.js";
+import { comLinha, type Etapa } from "./viagem.js";
 import { semAcento } from "./linhas.js";
 
 export type Sentido = "ida" | "volta";
@@ -37,11 +37,16 @@ export function separarChegadas(chegadas: Chegada[], linha: string, servem: Pick
   return { servem: chegadas.filter(serve), outras: chegadas.filter((c) => !serve(c)) };
 }
 
+/** Linhas em que a pessoa pode ter entrado: a do plano sempre aparece, mesmo sem horário agora. */
+export function opcoesDeEntrada(e: Etapa, linhas: LinhaServe[] = []): LinhaServe[] {
+  const deOnibus = linhas.filter((l) => !l.modo);
+  return deOnibus.some((l) => l.linha === e.linha) ? deOnibus : [{ linha: e.linha, destino: e.destino, sentido: 1, cor: e.cor, pontos: e.pontos, desenho: e.desenho }, ...deOnibus];
+}
+
 /** Etapas da viagem quando a pessoa entra em outra linha que também serve: troca só o primeiro ônibus. */
-export function etapasCom(caminho: Caminho, l?: LinhaServe): Etapa[] {
+export function etapasCom(caminho: Pick<Caminho, "etapas">, l?: LinhaServe): Etapa[] {
   const [primeira, ...resto] = caminho.etapas;
-  const nova = !l || l.linha === primeira?.linha ? primeira! : { linha: l.linha, destino: l.destino, cor: l.cor, pontos: l.pontos, desenho: l.desenho };
-  return [nova, ...resto].filter((e) => !e.modo);
+  return [comLinha(primeira!, l), ...resto].filter((e) => !e.modo);
 }
 
 /** Local salvo com o nome que a pessoa quiser, só neste aparelho. Casa e Trabalho são os dois que o app já oferece. */
